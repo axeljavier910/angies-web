@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6D4C41" />
+  <title>App Repartidor - Hamburguesas y Alitas Angies</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --brown-dark: #3E2723;
+      --brown-main: #4E342E;
+      --yellow-main: #FFC107;
+      --yellow-light: #FFD54F;
+      --cream-bg: #FAF6F0;
+      --theme-grad-from: #6D4C41;
+      --theme-grad-to: #4E342E;
+      --theme-dark: #3E2723;
+      --theme-accent: #FFC107;
+      --theme-accent-light: #FFD54F;
+      --theme-title: #FFE066;
+      --theme-bg: #FAF6F0;
+      --theme-header-text: #FAF6F0;
+      --theme-header-sub: #FFE082;
+      --theme-btn-bg: #3E2723;
+      --theme-btn-text: #FFD54F;
+      --theme-accent-btn-bg: #FFC107;
+      --theme-accent-btn-text: #3E2723;
+      --theme-badge-bg: #3E2723;
+      --theme-badge-text: #FFD54F;
+      --theme-body-text: #2B1B17;
+      --theme-toast-bg: #4E342E;
+      --theme-toast-text: #FFD54F;
+      --theme-toast-border: #FFC107;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    input, textarea, select { -webkit-user-select: text !important; user-select: text !important; touch-action: manipulation; pointer-events: auto !important; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--theme-bg) !important;
+      color: var(--theme-body-text) !important;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    header {
+      background: linear-gradient(to right, var(--theme-grad-from), var(--theme-grad-to)) !important;
+      border-bottom-color: var(--theme-accent) !important;
+      color: var(--theme-header-text) !important;
+    }
+    #headerTitle { color: var(--theme-title) !important; }
+    #headerAddress { color: var(--theme-header-sub) !important; }
+    #headerHours { color: var(--theme-header-text) !important; }
+    #headerLogo {
+      background-color: var(--theme-accent) !important;
+      border-color: var(--theme-accent) !important;
+      color: var(--theme-accent-btn-text) !important;
+    }
+    #headerRestDayBadge, #headerAppRoleBadge {
+      background-color: var(--theme-badge-bg) !important;
+      color: var(--theme-badge-text) !important;
+      border-color: var(--theme-accent) !important;
+    }
+    #btnCallRestaurantHeader {
+      background: linear-gradient(to right, var(--theme-accent), var(--theme-accent-light)) !important;
+      color: var(--theme-accent-btn-text) !important;
+      border-color: var(--theme-header-text) !important;
+    }
+    #driverIdentityBar {
+      border-color: var(--theme-accent) !important;
+    }
+    #btnDriverChangePass {
+      background-color: var(--theme-accent-btn-bg) !important;
+      color: var(--theme-accent-btn-text) !important;
+      border-color: var(--theme-dark) !important;
+    }
+    #btnDriverLogout {
+      background-color: var(--theme-btn-bg) !important;
+      color: var(--theme-btn-text) !important;
+      border-color: var(--theme-accent) !important;
+    }
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120px);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 9999;
+      pointer-events: none;
+      background-color: var(--theme-toast-bg) !important;
+      color: var(--theme-toast-text) !important;
+      border-color: var(--theme-toast-border) !important;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    footer {
+      background: linear-gradient(to right, var(--theme-grad-to), var(--theme-dark)) !important;
+      border-color: var(--theme-accent) !important;
+      color: var(--theme-header-text) !important;
+    }
+    footer .footer-title { color: var(--theme-accent-light) !important; }
+    @keyframes pulseBtn { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.75); } 50% { transform: scale(1.02); box-shadow: 0 0 0 12px rgba(255, 193, 7, 0); } }
+    .pulse-arrived { animation: pulseBtn 1.6s infinite; }
+  </style>
+</head>
+<body class="pb-12">
+  <div id="driverAuthModal" class="hidden fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-4xl mb-1">🛵👤</div>
+        <h2 id="driverAuthTitle" class="text-xl font-black text-[#3E2723]">Repartidor — Iniciar Sesión</h2>
+        <p class="text-xs text-[#6E5C56] mt-0.5">Cada repartidor tiene su cuenta y sus cuentas separadas.</p>
+      </div>
+      <div class="flex gap-2 bg-[#EFE7DC] p-1 rounded-2xl">
+        <button type="button" id="driverTabLogin" onclick="switchDriverAuthMode('login')" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#3E2723] text-[#FFD54F]">Iniciar Sesión</button>
+        <button type="button" id="driverTabRegister" onclick="switchDriverAuthMode('register')" class="flex-1 py-2 rounded-xl text-xs font-extrabold text-[#4E342E]">Registrarme</button>
+      </div>
+      <div class="space-y-2.5">
+        <div id="driverAuthNameWrap" class="hidden"><label class="block text-xs font-bold text-[#4E342E] mb-1">Tu nombre *</label><input type="text" id="driverAuthName" placeholder="Ej. Juan Pérez" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+        <div id="driverAuthEmailWrap" class="hidden"><label class="block text-xs font-bold text-[#4E342E] mb-1">Correo electrónico *</label><input type="email" id="driverAuthEmail" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+        <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Usuario *</label><input type="text" id="driverAuthUser" placeholder="Letras, números o signos" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+        <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Contraseña *</label><input type="password" id="driverAuthPass" placeholder="Sin restricciones" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+      </div>
+      <div id="driverAuthError" class="hidden text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center"></div>
+      <button type="button" id="driverAuthSubmitBtn" onclick="submitDriverAuth()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl shadow-lg active:scale-95 transition">Entrar</button>
+      <button type="button" id="driverForgotPassBtn" onclick="openDriverRecoverModal()" class="w-full bg-white text-[#3E2723] border-2 border-[#3E2723] font-extrabold text-xs py-2.5 rounded-2xl active:scale-95 transition">🔐 Recuperar contraseña por correo</button>
+    </div>
+  </div>
+
+  <div id="newOrderAlertBanner" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-[#FF9800] to-[#FFC107] text-[#3E2723] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-white space-y-4">
+      <div class="text-5xl animate-bounce">🔔</div>
+      <div class="font-black text-2xl leading-tight">¡NUEVO PEDIDO!</div>
+      <div id="newOrderAlertText" class="text-sm font-extrabold bg-white/80 rounded-2xl py-2 px-3">Tienes un nuevo pedido, acéptalo</div>
+      <div class="bg-[#E8F5E9] border-2 border-[#2E7D32] text-[#1B5E20] rounded-2xl py-3 px-4">
+        <div class="text-xs font-extrabold uppercase">💰 Ganancia del viaje</div>
+        <div id="newOrderAlertEarningAmt" class="text-2xl font-black mt-0.5">$40.00</div>
+      </div>
+      <button id="btnAcceptFromAlert" onclick="acceptOrderFromAlert()" class="w-full bg-[#2E7D32] text-white py-4 px-6 rounded-2xl font-black text-lg shadow-xl border-2 border-white">✅ Aceptar pedido</button>
+      <button type="button" onclick="dismissDriverOrderAlert()" class="w-full bg-white/90 text-[#3E2723] py-2.5 px-4 rounded-xl font-extrabold text-xs">Silenciar y ver lista</button>
+    </div>
+  </div>
+
+  <div id="transferConfirmedBanner" class="hidden fixed inset-x-4 top-20 z-50 max-w-md mx-auto bg-gradient-to-r from-[#1B5E20] to-[#43A047] text-white rounded-2xl p-4 shadow-2xl border-4 border-[#FFC107]">
+    <div class="flex items-start justify-between gap-2">
+      <div><div class="font-black text-base text-[#FFE066]">✅🏦 ¡TRANSFERENCIA CONFIRMADA!</div><div id="transferConfirmedText" class="text-xs font-bold">Ya puedes entregar.</div></div>
+      <button type="button" onclick="dismissTransferConfirmedBanner()" class="bg-[#FFC107] text-[#3E2723] px-3 py-1.5 rounded-xl font-black text-xs">OK</button>
+    </div>
+  </div>
+
+  <div id="cancelledOrderModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white border-4 border-red-600 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl space-y-3">
+      <div class="text-5xl">❌🚨</div>
+      <h2 class="text-2xl font-black text-red-700">¡PEDIDO CANCELADO!</h2>
+      <div id="cancelledOrderFolio" class="text-base font-black text-[#3E2723] bg-[#FAF6F0] py-1.5 px-3 rounded-xl inline-block">#ANG-000</div>
+      <p id="cancelledOrderWho" class="text-sm font-extrabold text-red-700">Cancelado por: Cliente</p>
+      <button onclick="acknowledgeCancelledOrder()" class="w-full bg-red-600 text-white font-black text-base py-3.5 rounded-2xl shadow-lg">✅ Enterado</button>
+    </div>
+  </div>
+
+  <div id="fullScreenMapModal" class="hidden fixed inset-0 z-[80] bg-[#FAF6F0] flex flex-col">
+    <div class="bg-[#4E342E] text-[#FAF6F0] px-4 py-3 flex items-center justify-between gap-2 border-b-4 border-[#FFC107]">
+      <div class="min-w-0"><div id="fsMapTitle" class="text-sm font-black text-[#FFE066] truncate">🗺️ Mapa</div><div id="fsMapSubtitle" class="text-[11px] text-[#EFEBE9] truncate">Puerto Vallarta, Jalisco</div></div>
+      <button type="button" onclick="closeFullScreenMap()" class="bg-[#FFC107] text-[#3E2723] font-black text-xs px-3.5 py-2 rounded-xl">✕ Cerrar</button>
+    </div>
+    <div id="fullScreenMapCanvas" class="flex-1 w-full h-full z-10"></div>
+    <div class="bg-white border-t border-[#E8DFD5] px-4 py-2 flex items-center justify-between text-[11px] text-[#4E342E]">
+      <span>Línea roja: recorrido • Café: cliente-rest.</span>
+      <span id="fsMapEta" class="font-black text-[#2E7D32]">⏱️ --</span>
+    </div>
+  </div>
+
+  <div id="toast" class="border-2 px-5 py-2.5 rounded-full font-bold text-sm shadow-2xl whitespace-nowrap max-w-[92vw] truncate">✅ Listo</div>
+
+  <!-- CABECERA REACOMODADA Y ESTÉTICA -->
+  <header class="sticky top-0 z-40 shadow-lg border-b-4">
+    <div class="max-w-4xl mx-auto px-4 py-3 space-y-2.5">
+      <!-- Fila superior: Logo + Título + Estado en vivo -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div id="headerLogo" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md shrink-0 overflow-hidden border-2">🛵</div>
+          <div class="min-w-0 flex-1">
+            <h1 id="headerTitle" class="text-sm sm:text-xl font-black leading-snug break-words whitespace-normal">Hamburguesas y Alitas Angies</h1>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              <span id="headerAppRoleBadge" class="text-[10px] font-black px-2 py-0.5 rounded-full border shadow-sm whitespace-nowrap">App Repartidor</span>
+              <span id="headerRestDayBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap">Descanso: Lunes</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1.5 shrink-0">
+          <span id="connBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF6F0]/95 text-[#2C1810] border border-[#FFC107]/70 text-[10px] font-black shadow-sm leading-none">
+            <span id="connDot" class="w-2 h-2 rounded-full bg-amber-500"></span><span id="connText">Conectando...</span>
+          </span>
+          <a id="btnCallRestaurantHeader" href="#" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-black text-[11px] shadow-md border whitespace-nowrap active:scale-95 transition">📞 Llamar</a>
+        </div>
+      </div>
+      <!-- Fila inferior: Dirección y Horario compactos y limpios -->
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] sm:text-xs bg-black/15 rounded-xl px-3 py-1.5">
+        <span id="headerAddress" class="font-semibold break-words whitespace-normal leading-snug">📍 Calle Alameda 339, Col. El Calvario, Puerto Vallarta, Jalisco</span>
+        <span id="headerHours" class="font-bold whitespace-normal leading-snug opacity-95">🕠 5:30 PM - 10:30 PM</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- NOMBRE DEL REPARTIDOR JUSTO DEBAJO DEL ENCABEZADO -->
+  <div class="max-w-4xl mx-auto px-4 mt-3">
+    <div id="driverIdentityBar" class="bg-white border-2 rounded-2xl px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div class="flex items-center gap-2 min-w-0 w-full sm:flex-1">
+        <span class="text-sm font-black text-[#3E2723] whitespace-nowrap shrink-0">👤 Repartidor:</span>
+        <input type="text" id="driverNameInput" oninput="saveDriverName()" placeholder="Ej. Repartidor 1" class="w-full min-w-0 flex-1 bg-[#FAF6F0] text-[#3E2723] font-extrabold text-sm px-3 py-1.5 rounded-xl border border-[#D8CBBF]" />
+      </div>
+      <div class="flex items-center justify-end gap-1.5 w-full sm:w-auto shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[#EFE7DC]">
+        <button type="button" id="btnDriverChangePass" onclick="openDriverChangePassModal()" class="hidden px-3 py-1.5 rounded-xl border text-xs font-black shadow whitespace-nowrap active:scale-95 transition">🔑 Cambiar contraseña</button>
+        <button type="button" id="btnDriverLogout" onclick="logoutDriver()" class="hidden px-3 py-1.5 rounded-xl border text-xs font-black shadow whitespace-nowrap active:scale-95 transition">🚪 Salir</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-4xl mx-auto px-4 py-4 space-y-4">
+    <div class="flex gap-2 bg-[#EFE7DC] p-1.5 rounded-2xl shadow-inner">
+      <button id="tabBtnList" onclick="switchView('list')" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-[#3E2723] text-[#FFD54F] shadow">📋 Pedidos Activos <span id="activeCountBadge" class="bg-[#FFC107] text-[#3E2723] text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span></button>
+      <button id="tabBtnActive" onclick="switchView('active')" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-[#4E342E]">🗺️ Viaje Activo <span id="inTripDot" class="hidden inline-block w-2 h-2 rounded-full bg-[#2E7D32]"></span></button>
+      <button id="tabBtnCuentas" onclick="switchView('cuentas')" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-[#4E342E]">💰 Cuentas</button>
+    </div>
+
+    <section id="view-list" class="space-y-3">
+      <div id="ordersListContainer" class="space-y-3"></div>
+    </section>
+
+    <section id="view-active" class="hidden space-y-2.5">
+      <div id="noActiveTripBox" class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC]">
+        <div class="text-5xl mb-3">🛵</div>
+        <h2 class="text-lg font-extrabold text-[#3E2723]">No tienes un viaje activo</h2>
+        <button onclick="switchView('list')" class="mt-4 bg-[#FFC107] text-[#3E2723] font-extrabold px-6 py-2.5 rounded-xl shadow">Ver Pedidos</button>
+      </div>
+      <div id="activeTripBox" class="hidden space-y-2.5">
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-[#EFE7DC] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0"><div id="tripFolio" class="text-sm font-black text-[#3E2723] truncate">pedido número uno</div><span id="tripEtaBadge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#FFF8E1] text-[#3E2723] border border-[#FFC107]">⏱️ -- min</span></div>
+            <span id="tripStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFF3E0] text-[#EF6C00]">En Camino</span>
+          </div>
+          <div class="bg-[#FAF6F0] rounded-xl px-2.5 py-2 text-xs space-y-0.5 border border-[#E8DFD5]">
+            <div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[#3E2723] truncate" id="tripCustName">Cliente</span><span id="tripTotal" class="font-black text-[#2E7D32] text-sm">$0.00</span></div>
+            <div id="tripCustAddress" class="text-[11px] text-[#4E342E]">📍 Dirección</div>
+            <div class="flex items-center justify-between text-[10px] text-[#6E5C56] pt-0.5"><span id="tripPayment" class="font-bold">💵 Efectivo</span><span id="gpsStateText" class="font-bold text-[#EF6C00]">GPS en espera</span></div>
+          </div>
+          <div id="tripItemsList" class="text-[11px] text-[#4E342E] flex flex-wrap gap-x-3 gap-y-0.5"></div>
+          <div class="flex gap-1.5">
+            <a id="btnCallCust" href="#" class="flex-1 bg-[#3E2723] text-[#FFD54F] font-bold text-xs py-2.5 px-2 rounded-xl text-center">📞 Llamar</a>
+            <a id="btnWaCust" href="#" target="_blank" rel="noopener" class="flex-1 bg-[#25D366] text-white font-bold text-xs py-2.5 px-2 rounded-xl text-center">💬 WhatsApp</a>
+            <a id="btnCallRestaurantTrip" href="#" class="hidden flex-1 bg-[#FFC107] text-[#2C1810] font-extrabold text-xs py-2.5 px-2 rounded-xl text-center">📞 Rest.</a>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-[#EFE7DC] space-y-1.5">
+          <div class="flex items-center justify-between px-1"><span class="text-xs font-extrabold text-[#3E2723]">🗺️ Ruta en vivo</span><button type="button" onclick="openFullScreenMap(activeOrderId)" class="text-[10px] font-black bg-[#3E2723] text-[#FFD54F] px-2.5 py-1 rounded-lg">⛶ Abrir mapa</button></div>
+          <div id="driverStoreMap" class="w-full h-44 rounded-xl border-2 border-[#FFC107] overflow-hidden z-10"></div>
+        </div>
+        <div id="tripPaymentBox" class="bg-[#FFF8E1] rounded-2xl p-3 shadow-sm border-2 border-[#FFC107] space-y-2">
+          <div class="text-xs font-black text-[#3E2723] flex items-center justify-between"><span id="tripPaymentTitle">💵 Pago en efectivo</span><span id="tripPaymentAmount" class="text-base text-[#2E7D32]">$0.00</span></div>
+          <div id="tripPaymentStatusText" class="text-[11px] font-bold text-[#5D4037]"></div>
+          <button id="btnConfirmCashPaid" type="button" onclick="confirmCashPayment()" class="hidden w-full bg-[#1565C0] text-white font-extrabold text-sm py-2.5 px-4 rounded-xl shadow">💵 Pago recibido en efectivo</button>
+        </div>
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-[#EFE7DC] space-y-2">
+          <button id="btnArrived" onclick="notifyCustomerArrived()" class="w-full bg-gradient-to-r from-[#FF9800] to-[#FFC107] text-[#3E2723] font-black text-sm py-3 px-4 rounded-xl shadow-md border border-white pulse-arrived">📍 ¡Ya Llegué! (Notificar al Cliente)</button>
+          <button id="btnFinishTrip" onclick="finishTrip()" disabled class="w-full bg-gray-300 text-gray-500 font-extrabold text-sm py-3 px-4 rounded-xl shadow cursor-not-allowed">🔒 Terminar Viaje (Entregado)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-cuentas" class="hidden space-y-3">
+      <div class="bg-white rounded-3xl p-4 shadow-md border border-[#EFE7DC] space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#EFE7DC] pb-2">
+          <div><h2 class="text-base font-black text-[#3E2723]">💰 Mis Cuentas y Liquidación</h2><p class="text-[11px] text-[#6E5C56]">Resumen sincronizado en vivo (solo lectura).</p></div>
+          <span class="bg-[#FFF8E1] border border-[#FFC107] text-[#3E2723] text-[10px] font-black px-2.5 py-1 rounded-full">Solo lectura</span>
+        </div>
+        <div id="driverAccountsPanel" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <footer class="mt-8 rounded-2xl p-4 text-center text-xs shadow-md border-t-4">
+      <div class="footer-title font-extrabold text-sm">Hamburguesas y Alitas Angies — Repartidor</div>
+      <div class="mt-1 text-xs font-semibold opacity-90">© 2026 Axel Javier González Becerra. Todos los derechos reservados.</div>
+    </footer>
+  </main>
+
+  <div id="driverRecoverModal" class="hidden fixed inset-0 z-[110] bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black text-[#3E2723]">🔐 Recuperar Contraseña</h2><p class="text-[11px] text-[#6E5C56]">Repartidor • Código de 6 dígitos</p></div><button type="button" onclick="closeDriverRecoverModal()" class="bg-[#3E2723] text-[#FFD54F] text-xs font-black px-3 py-1.5 rounded-xl">✕</button></div>
+      <div id="driverRecoverStep1" class="space-y-3"><input type="email" id="driverRecoverEmail" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm" /><button type="button" onclick="sendDriverResetCode()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl">📩 Enviar número al correo</button></div>
+      <div id="driverRecoverStep2" class="hidden space-y-3"><div class="bg-[#E8F5E9] border border-[#A5D6A7] text-[#1B5E20] rounded-xl px-3 py-2 text-xs font-bold">✅ Código enviado a <span id="driverRecoverEmailLabel" class="underline"></span></div><input type="text" inputmode="numeric" maxlength="6" id="driverResetCodeInput" placeholder="Ej. 482910" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-base font-mono font-black text-center" /><input type="password" id="driverNewPassInput" placeholder="Nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm" /><button type="button" onclick="confirmDriverPasswordReset()" class="w-full bg-[#2E7D32] text-white font-black text-sm py-3 rounded-2xl">✅ Guardar nueva contraseña</button></div>
+      <div id="driverRecoverMsg" class="hidden text-xs font-bold rounded-xl px-3 py-2 text-center"></div>
+    </div>
+  </div>
+
+  <div id="driverChangePassModal" class="hidden fixed inset-0 z-[110] bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black text-[#3E2723]">🔑 Cambiar Contraseña</h2><p class="text-[11px] text-[#6E5C56]">Repartidor</p></div><button type="button" onclick="closeDriverChangePassModal()" class="bg-[#3E2723] text-[#FFD54F] text-xs font-black px-3 py-1.5 rounded-xl">✕</button></div>
+      <div class="space-y-2.5">
+        <input type="password" id="driverCurrentPassInput" placeholder="Contraseña actual" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm" />
+        <input type="password" id="driverChangeNewPassInput" placeholder="Nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm" />
+        <input type="password" id="driverChangeConfirmPassInput" placeholder="Confirmar nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm" />
+      </div>
+      <div id="driverChangePassMsg" class="hidden text-xs font-bold rounded-xl px-3 py-2 text-center"></div>
+      <button type="button" onclick="submitDriverChangePassword()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl">💾 Actualizar contraseña</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcojIC8ue3JgJ1diZD5VIIhVo5xLmuiTA",
+      authDomain: "hamburguesas-y-alitas-angies.firebaseapp.com",
+      databaseURL: "https://hamburguesas-y-alitas-angies-default-rtdb.firebaseio.com",
+      projectId: "hamburguesas-y-alitas-angies",
+      storageBucket: "hamburguesas-y-alitas-angies.firebasestorage.app",
+      messagingSenderId: "897218096689",
+      appId: "1:897218096689:web:d8378d59ffbfdbf7c2af10",
+      measurementId: "G-ZJ6DX7VBFG"
+    };
+
+    const APP_THEMES = {
+      classic:  { gradFrom: "#6D4C41", gradTo: "#4E342E", dark: "#3E2723", accent: "#FFC107", accentLight: "#FFD54F", title: "#FFE066", bg: "#FAF6F0" },
+      crimson:  { gradFrom: "#991B1B", gradTo: "#7F1D1D", dark: "#450A0A", accent: "#F59E0B", accentLight: "#FDE68A", title: "#FEF08A", bg: "#FEF2F2" },
+      ocean:    { gradFrom: "#1E3A8A", gradTo: "#172554", dark: "#0F172A", accent: "#38BDF8", accentLight: "#BAE6FD", title: "#E0F2FE", bg: "#F0F9FF" },
+      forest:   { gradFrom: "#166534", gradTo: "#14532D", dark: "#052E16", accent: "#FACC15", accentLight: "#FEF08A", title: "#FEF08A", bg: "#F0FDF4" },
+      sunset:   { gradFrom: "#C2410C", gradTo: "#7C2D12", dark: "#431407", accent: "#FBBF24", accentLight: "#FDE68A", title: "#FEF08A", bg: "#FFF7ED" },
+      night:    { gradFrom: "#27272A", gradTo: "#18181B", dark: "#09090B", accent: "#EAB308", accentLight: "#FEF08A", title: "#FDE047", bg: "#F4F4F5" },
+      white:    { gradFrom: "#FFFFFF", gradTo: "#F3F4F6", dark: "#E5E7EB", accent: "#9CA3AF", accentLight: "#D1D5DB", title: "#1F2937", bg: "#FFFFFF" },
+      sky:      { gradFrom: "#BAE6FD", gradTo: "#93C5FD", dark: "#60A5FA", accent: "#3B82F6", accentLight: "#DBEAFE", title: "#1E3A8A", bg: "#F0F9FF" },
+      sage:     { gradFrom: "#BBF7D0", gradTo: "#86EFAC", dark: "#4ADE80", accent: "#22C55E", accentLight: "#DCFCE7", title: "#14532D", bg: "#F0FDF4" },
+      lavender: { gradFrom: "#DDD6FE", gradTo: "#C4B5FD", dark: "#A78BFA", accent: "#8B5CF6", accentLight: "#EDE9FE", title: "#4C1D95", bg: "#F5F3FF" },
+      peach:    { gradFrom: "#FED7AA", gradTo: "#FDBA74", dark: "#FB923C", accent: "#F97316", accentLight: "#FFEDD5", title: "#7C2D12", bg: "#FFF7ED" },
+      rose:     { gradFrom: "#FBCFE8", gradTo: "#F9A8D4", dark: "#F472B6", accent: "#EC4899", accentLight: "#FCE7F3", title: "#831843", bg: "#FDF2F8" },
+      sand:     { gradFrom: "#E7E5E4", gradTo: "#D6D3D1", dark: "#A8A29E", accent: "#78716C", accentLight: "#F5F5F4", title: "#292524", bg: "#FAFAF9" }
+    };
+
+    function _isColorLight(hex) {
+      const c = String(hex || "").replace("#", "");
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substr(0,2), 16), g = parseInt(c.substr(2,2), 16), b = parseInt(c.substr(4,2), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+    }
+
+    function applySyncedTheme(themeId) {
+      const t = APP_THEMES[themeId] || APP_THEMES.classic;
+      const lightHeader = _isColorLight(t.gradFrom);
+      const lightDark = _isColorLight(t.dark);
+      const lightAccent = _isColorLight(t.accent);
+      const lightBg = _isColorLight(t.bg);
+
+      const headerText = lightHeader ? "#1F2937" : "#FAF6F0";
+      const headerSub = lightHeader ? t.title : t.accentLight;
+      const btnBg = lightDark ? t.accent : t.dark;
+      const btnText = _isColorLight(btnBg) ? "#1F2937" : (t.accentLight || "#FFFFFF");
+      const accentBtnText = lightAccent ? "#1F2937" : "#FFFFFF";
+      const navActiveBg = lightHeader ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.18)";
+      const navActiveText = lightHeader ? t.title : t.accentLight;
+      const bodyText = lightBg ? "#2B1B17" : "#F9FAFB";
+
+      const root = document.documentElement.style;
+      root.setProperty("--theme-grad-from", t.gradFrom);
+      root.setProperty("--theme-grad-to", t.gradTo);
+      root.setProperty("--theme-dark", t.dark);
+      root.setProperty("--theme-accent", t.accent);
+      root.setProperty("--theme-accent-light", t.accentLight);
+      root.setProperty("--theme-title", t.title);
+      root.setProperty("--theme-bg", t.bg);
+      root.setProperty("--theme-body-text", bodyText);
+      root.setProperty("--theme-header-text", headerText);
+      root.setProperty("--theme-header-sub", headerSub);
+      root.setProperty("--theme-btn-bg", btnBg);
+      root.setProperty("--theme-btn-text", btnText);
+      root.setProperty("--theme-accent-btn-bg", t.accent);
+      root.setProperty("--theme-accent-btn-text", accentBtnText);
+      root.setProperty("--theme-badge-bg", btnBg);
+      root.setProperty("--theme-badge-text", btnText);
+      root.setProperty("--theme-nav-bg", t.gradTo);
+      root.setProperty("--theme-nav-text", headerText);
+      root.setProperty("--theme-nav-active-bg", navActiveBg);
+      root.setProperty("--theme-nav-active-text", navActiveText);
+      root.setProperty("--theme-toast-bg", t.gradTo);
+      root.setProperty("--theme-toast-text", headerText);
+      root.setProperty("--theme-toast-border", t.accent);
+      document.body.style.backgroundColor = t.bg;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", t.gradFrom);
+    }
+
+    const ACTIVE_STATES = ["Recibido", "En preparación", "En preparacion", "En Cocina", "En cocina preparándose", "En Camino", "Llego"];
+    const STORE_FIXED_COORDS = [20.656194, -105.217556];
+    let db = null, useFirebase = false, orders = [];
+    let driverName = localStorage.getItem("angies_driver_name") || "Repartidor 1";
+    let activeOrderId = localStorage.getItem("angies_driver_active_order") || "";
+    let gpsWatchId = null, lastGpsPush = 0, storeAddress = "Calle Alameda 339, Col. El Calvario, Puerto Vallarta, Jalisco", defaultDeliveryFee = 40;
+    let lastDriverCoords = null, driverMap = null, driverStoreMarker = null, driverMeMarker = null, driverCustMarker = null, driverRouteLine = null, driverStoreCustLine = null;
+    let listMaps = new Map();
+    let fsMap = null, fsStoreMarker = null, fsDriverMarker = null, fsCustMarker = null, fsRouteLine = null, fsStoreCustLine = null, fsOrderId = "";
+    let latestAlertOrderId = "", alertedOrderIds = new Set(), initialOrdersSnapshotDone = false, knownTransferConfirmedIds = new Set();
+    let driverAudioCtx = null, driverAlertInterval = null, driverCancelInterval = null, pendingCancelOrderId = "";
+    let currentDriver = null;
+    try { currentDriver = JSON.parse(localStorage.getItem("angies_driver_session") || "null"); } catch(_) {}
+    let driverAuthMode = "login", driverPendingReset = null;
+
+    function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+    function formatMoney(n) { return "$" + Number(n || 0).toFixed(2); }
+    function showToast(msg) { const el = document.getElementById("toast"); if (!el) return; el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3000); }
+    function getOrderState(o) { return o?.estado || o?.status || "Recibido"; }
+    function isOrderActiveState(o) {
+      const st = String(getOrderState(o) || "").trim().toLowerCase();
+      if (!st || st.includes("entreg") || st.includes("cancel")) return false;
+      return ACTIVE_STATES.some(s => s.toLowerCase() === st) || ["recib", "prepar", "cocina", "camino", "llego", "asign"].some(k => st.includes(k));
+    }
+    function parseNum(v) { const n = Number(String(v ?? "").replace(/[^0-9.-]/g, "")); return Number.isFinite(n) ? n : NaN; }
+    function getOrderEarning(o) {
+      for (const v of [o?.deliveryRawFee, o?.deliveryFee]) { const n = parseNum(v); if (!Number.isNaN(n) && n >= 0) return n; }
+      return defaultDeliveryFee;
+    }
+
+    const UNIDADES_ES = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte"];
+    const DECENAS_ES = ["", "", "veinti", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+    const CENTENAS_ES = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+    function numeroALetras(n) {
+      n = Math.floor(Number(n));
+      if (!Number.isFinite(n) || n <= 0) return "uno";
+      if (n <= 20) return UNIDADES_ES[n];
+      if (n < 30) return DECENAS_ES[2] + UNIDADES_ES[n - 20];
+      if (n < 100) { const d = Math.floor(n / 10), u = n % 10; return u === 0 ? DECENAS_ES[d] : DECENAS_ES[d] + " y " + UNIDADES_ES[u]; }
+      if (n === 100) return "cien";
+      if (n < 1000) { const c = Math.floor(n / 100), r = n % 100; return r === 0 ? CENTENAS_ES[c] : CENTENAS_ES[c] + " " + numeroALetras(r); }
+      return String(n);
+    }
+    function formatearPedidoEnLetra(folio) {
+      const s = String(folio || "").trim();
+      const m = s.match(/\d+/);
+      if (m) return "pedido número " + numeroALetras(parseInt(m[0], 10));
+      if (s.toLowerCase().includes("pedido número")) return s;
+      return s || "pedido sin número";
+    }
+
+    function unlockDriverAudio() {
+      try {
+        if (!driverAudioCtx) driverAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (driverAudioCtx.state === "suspended") driverAudioCtx.resume().catch(() => {});
+        if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      } catch (_) {}
+    }
+    document.addEventListener("pointerdown", unlockDriverAudio, { once: true });
+    function speakDriverVoice(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text); u.lang = "es-MX";
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+    function playDriverBeep(isCancel = false) {
+      if ("vibrate" in navigator) navigator.vibrate(isCancel ? [700, 150, 700] : [450, 150, 450]);
+      try {
+        unlockDriverAudio(); if (!driverAudioCtx) return;
+        const notes = isCancel ? [440, 349.23, 293.66] : [587.33, 880, 1174.66];
+        notes.forEach((f, i) => {
+          const osc = driverAudioCtx.createOscillator(), g = driverAudioCtx.createGain();
+          osc.type = isCancel ? "sawtooth" : "triangle"; osc.frequency.setValueAtTime(f, driverAudioCtx.currentTime + i * 0.17);
+          g.gain.setValueAtTime(0.25, driverAudioCtx.currentTime + i * 0.17);
+          g.gain.exponentialRampToValueAtTime(0.001, driverAudioCtx.currentTime + i * 0.17 + 0.35);
+          osc.connect(g); g.connect(driverAudioCtx.destination);
+          osc.start(driverAudioCtx.currentTime + i * 0.17); osc.stop(driverAudioCtx.currentTime + i * 0.17 + 0.36);
+        });
+      } catch (_) {}
+    }
+    window.stopDriverAlertLoop = function() {
+      if (driverAlertInterval) { clearInterval(driverAlertInterval); driverAlertInterval = null; }
+      if ("vibrate" in navigator) navigator.vibrate(0);
+    };
+    function triggerDriverNewOrderAlert(text, earningAmt = null) {
+      const feeVal = !Number.isNaN(parseNum(earningAmt)) ? parseNum(earningAmt) : defaultDeliveryFee;
+      document.getElementById("newOrderAlertEarningAmt").textContent = formatMoney(feeVal);
+      document.getElementById("newOrderAlertText").textContent = text || "Tienes un nuevo pedido, acéptalo";
+      document.getElementById("newOrderAlertBanner").classList.remove("hidden");
+      window.stopDriverAlertLoop();
+      playDriverBeep(false); speakDriverVoice(text);
+      driverAlertInterval = setInterval(() => { playDriverBeep(false); speakDriverVoice(text); }, 4600);
+    }
+    window.dismissDriverOrderAlert = function() { window.stopDriverAlertLoop(); document.getElementById("newOrderAlertBanner").classList.add("hidden"); switchView("list"); };
+    window.dismissTransferConfirmedBanner = function() { document.getElementById("transferConfirmedBanner").classList.add("hidden"); };
+
+    function getCancelledByLabel(o) { return o?.cancelledBy || (o?.cancelledByRestaurant ? "Restaurante" : (o?.cancelledByClient ? "Cliente" : "Cliente o Restaurante")); }
+    function showCancelledModal(o) {
+      pendingCancelOrderId = o.id;
+      document.getElementById("cancelledOrderFolio").textContent = formatearPedidoEnLetra(o.folio || 1);
+      document.getElementById("cancelledOrderWho").textContent = `Cancelado por: ${getCancelledByLabel(o)}`;
+      document.getElementById("cancelledOrderModal").classList.remove("hidden");
+      if (!driverCancelInterval) {
+        playDriverBeep(true);
+        driverCancelInterval = setInterval(() => playDriverBeep(true), 5000);
+      }
+    }
+    window.acknowledgeCancelledOrder = async function() {
+      if (driverCancelInterval) { clearInterval(driverCancelInterval); driverCancelInterval = null; }
+      document.getElementById("cancelledOrderModal").classList.add("hidden");
+      const targetId = pendingCancelOrderId; pendingCancelOrderId = "";
+      if (targetId && useFirebase && db) { try { await db.collection("pedidos").doc(targetId).update({ driverCancelAck: true }); } catch (_) {} }
+      if (activeOrderId === targetId) { stopAllGps(); activeOrderId = ""; localStorage.removeItem("angies_driver_active_order"); switchView("list"); }
+      renderOrdersList(); renderActiveTrip();
+    };
+
+    function makeEmojiIcon(emoji, bg, border) {
+      return L.divIcon({ className: 'custom-emoji-pin', html: `<div style="width:36px;height:36px;border-radius:50%;background:${bg};border:3px solid ${border};display:flex;align-items:center;justify-content:center;font-size:19px;">${emoji}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+    }
+    function drawOrderOnLeafletMap(mapObj, order, refs) {
+      const coords = STORE_FIXED_COORDS;
+      if (!refs.storeMarker) refs.storeMarker = L.marker(coords, { icon: makeEmojiIcon("🍔", "#FFC107", "#3E2723") }).addTo(mapObj);
+      else refs.storeMarker.setLatLng(coords);
+      const pts = [coords];
+      const dLat = Number(order?.driverLat ?? order?.driverLocation?.lat ?? lastDriverCoords?.[0]);
+      const dLng = Number(order?.driverLng ?? order?.driverLocation?.lng ?? lastDriverCoords?.[1]);
+      const hasD = Number.isFinite(dLat) && Number.isFinite(dLng) && dLat !== 0 && dLng !== 0;
+      const cLat = Number(order?.customerLocation?.lat), cLng = Number(order?.customerLocation?.lng);
+      const hasC = Number.isFinite(cLat) && Number.isFinite(cLng) && cLat !== 0 && cLng !== 0;
+      if (hasD) { const dp = [dLat, dLng]; pts.push(dp); if (!refs.driverMarker) refs.driverMarker = L.marker(dp, { icon: makeEmojiIcon("🛵", "#1565C0", "#FFFFFF") }).addTo(mapObj); else refs.driverMarker.setLatLng(dp); }
+      if (hasC) { const cp = [cLat, cLng]; pts.push(cp); if (!refs.custMarker) refs.custMarker = L.marker(cp, { icon: makeEmojiIcon("🏠", "#2E7D32", "#FFFFFF") }).addTo(mapObj); else refs.custMarker.setLatLng(cp); }
+      if (refs.routeLine) mapObj.removeLayer(refs.routeLine);
+      if (refs.storeCustLine) mapObj.removeLayer(refs.storeCustLine);
+      if (hasC) refs.storeCustLine = L.polyline([coords, [cLat, cLng]], { color: "#6D4C41", weight: 4, dashArray: "6, 8" }).addTo(mapObj);
+      if (hasD && hasC) refs.routeLine = L.polyline([[dLat, dLng], [cLat, cLng]], { color: "#D32F2F", weight: 5 }).addTo(mapObj);
+      if (pts.length >= 2) mapObj.fitBounds(L.latLngBounds(pts), { padding: [32, 32], maxZoom: 17 });
+      else mapObj.setView(coords, 15);
+    }
+
+    function cleanupListMaps(keepIds = new Set()) {
+      for (const [id, entry] of listMaps.entries()) {
+        if (!keepIds.has(id)) {
+          try { entry.map?.remove(); } catch(_) {}
+          listMaps.delete(id);
+        }
+      }
+    }
+
+    function renderListOrderMap(orderId) {
+      if (typeof L === "undefined") return;
+      const order = orders.find(o => o.id === orderId);
+      const containerId = `listOrderMap_${orderId}`, el = document.getElementById(containerId);
+      if (!el || !order) return;
+      let entry = listMaps.get(orderId);
+      if (!entry || entry.el !== el) {
+        if (entry?.map) { try { entry.map.remove(); } catch(_) {} }
+        const map = L.map(containerId, { zoomControl: true }).setView(STORE_FIXED_COORDS, 15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+        entry = { map, el, refs: {} }; listMaps.set(orderId, entry);
+      }
+      drawOrderOnLeafletMap(entry.map, order, entry.refs);
+      setTimeout(() => entry.map?.invalidateSize(), 140);
+    }
+
+    function renderStoreOnlyMap(label, order = null) {
+      if (typeof L === "undefined") return;
+      const el = document.getElementById("driverStoreMap"); if (!el) return;
+      if (!driverMap) {
+        driverMap = L.map("driverStoreMap", { zoomControl: true }).setView(STORE_FIXED_COORDS, 15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(driverMap);
+      }
+      const refs = { storeMarker: driverStoreMarker, driverMarker: driverMeMarker, custMarker: driverCustMarker, routeLine: driverRouteLine, storeCustLine: driverStoreCustLine };
+      drawOrderOnLeafletMap(driverMap, order, refs);
+      driverStoreMarker = refs.storeMarker; driverMeMarker = refs.driverMarker; driverCustMarker = refs.custMarker; driverRouteLine = refs.routeLine; driverStoreCustLine = refs.storeCustLine;
+      setTimeout(() => driverMap?.invalidateSize(), 150);
+    }
+
+    window.openFullScreenMap = function(orderId) {
+      const order = orders.find(o => o.id === (orderId || activeOrderId));
+      fsOrderId = order?.id || "";
+      document.getElementById("fullScreenMapModal").classList.remove("hidden");
+      document.getElementById("fsMapTitle").textContent = order ? `🗺️ ${formatearPedidoEnLetra(order.folio || 1)}` : "🗺️ Mapa";
+      document.getElementById("fsMapSubtitle").textContent = order?.customer?.address || storeAddress;
+      setTimeout(() => {
+        if (!fsMap) {
+          fsMap = L.map("fullScreenMapCanvas", { zoomControl: true }).setView(STORE_FIXED_COORDS, 15);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(fsMap);
+        }
+        const refs = { storeMarker: fsStoreMarker, driverMarker: fsDriverMarker, custMarker: fsCustMarker, routeLine: fsRouteLine, storeCustLine: fsStoreCustLine };
+        drawOrderOnLeafletMap(fsMap, order, refs);
+        fsStoreMarker = refs.storeMarker; fsDriverMarker = refs.driverMarker; fsCustMarker = refs.custMarker; fsRouteLine = refs.routeLine; fsStoreCustLine = refs.storeCustLine;
+        fsMap.invalidateSize();
+      }, 100);
+    };
+    window.closeFullScreenMap = function() { document.getElementById("fullScreenMapModal").classList.add("hidden"); fsOrderId = ""; };
+
+    window.saveDriverName = function() { driverName = document.getElementById("driverNameInput").value.trim() || "Repartidor 1"; localStorage.setItem("angies_driver_name", driverName); };
+    window.switchView = function(view) {
+      ["list", "active", "cuentas"].forEach(v => document.getElementById("view-" + v).classList.toggle("hidden", v !== view));
+      const activeCls = "flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-[#3E2723] text-[#FFD54F] shadow";
+      const idleCls = "flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-[#4E342E]";
+      document.getElementById("tabBtnList").className = view === "list" ? activeCls : idleCls;
+      document.getElementById("tabBtnActive").className = view === "active" ? activeCls : idleCls;
+      document.getElementById("tabBtnCuentas").className = view === "cuentas" ? activeCls : idleCls;
+      if (view === "list") renderOrdersList();
+      if (view === "active") renderActiveTrip();
+      if (view === "cuentas") renderDriverAccounts();
+    };
+
+    function isOrderMine(o) {
+      if (!currentDriver) return o.driverName === driverName;
+      return (o.driverUsername && o.driverUsername === currentDriver.username) || o.driverName === driverName;
+    }
+
+    let expandedDriverOrderIds = new Set();
+    window.toggleDriverOrderDetails = function(id, isLocked) {
+      if (isLocked) {
+        showToast("🔒 Se activará para ver cuando entregues tu primer pedido");
+        return;
+      }
+      if (expandedDriverOrderIds.has(id)) {
+        expandedDriverOrderIds.delete(id);
+      } else {
+        expandedDriverOrderIds.add(id);
+      }
+      renderOrdersList();
+    };
+
+    function renderOrdersList() {
+      const visibleOrders = orders.filter(o => {
+        const st = getOrderState(o);
+        if (st === "Cancelado" && o.driverCancelAck !== true && (o.id === activeOrderId || isOrderMine(o))) return true;
+        if (!isOrderActiveState(o)) return false;
+        const assignedToSomeone = Boolean(o.driverName || o.driverUsername);
+        return !assignedToSomeone || isOrderMine(o);
+      });
+      cleanupListMaps(new Set(visibleOrders.filter(o => expandedDriverOrderIds.has(o.id)).map(o => o.id)));
+      document.getElementById("activeCountBadge").textContent = visibleOrders.length;
+      const container = document.getElementById("ordersListContainer");
+      if (!visibleOrders.length) { container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC] text-[#6E5C56]">Sin pedidos activos por ahora</div>`; return; }
+
+      const myActiveOrders = visibleOrders
+        .filter(o => isOrderActiveState(o) && isOrderMine(o) && Boolean(o.driverName || o.driverUsername))
+        .sort((a, b) => Number(a.driverAcceptedAt || a.timestamp || 0) - Number(b.driverAcceptedAt || b.timestamp || 0));
+      const firstMyOrderId = myActiveOrders.length ? myActiveOrders[0].id : null;
+
+      container.innerHTML = visibleOrders.map(o => {
+        const st = getOrderState(o);
+        if (st === "Cancelado") {
+          return `<article class="bg-red-50 rounded-2xl p-4 border-2 border-red-500 flex items-center justify-between gap-2"><div class="font-black text-red-700 text-sm">${formatearPedidoEnLetra(o.folioNum || o.folio || 1)} — Cancelado</div><button onclick="showCancelledModal(orders.find(x=>x.id==='${escapeHtml(o.id)}'))" class="bg-red-600 text-white font-extrabold text-xs px-3 py-2 rounded-xl">✅ Enterado</button></article>`;
+        }
+        const mine = isOrderMine(o) && Boolean(o.driverName || o.driverUsername);
+        const isLockedSecond = mine && firstMyOrderId && o.id !== firstMyOrderId;
+        const isExpanded = !isLockedSecond && expandedDriverOrderIds.has(o.id);
+        const folioTxt = formatearPedidoEnLetra(o.folioNum || o.folio || 1);
+
+        return `<article class="bg-white rounded-2xl p-3 shadow-sm border-2 ${mine ? 'border-[#FFC107]' : 'border-[#EFE7DC]'} border-l-[6px] ${mine ? 'border-l-[#FFC107]' : 'border-l-[#3E2723]'} space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-black text-[#3E2723] truncate">${folioTxt}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFF3E0] text-[#EF6C00]">${escapeHtml(st)}</span>
+              </div>
+              <div class="text-[11px] font-bold text-[#1B5E20] mt-0.5">💰 ${formatMoney(getOrderEarning(o))} • Total: ${formatMoney(o.total)}</div>
+            </div>
+            <button type="button" onclick="toggleDriverOrderDetails('${escapeHtml(o.id)}', ${isLockedSecond})" ${isLockedSecond ? 'disabled' : ''} class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black shadow active:scale-95 transition ${isLockedSecond ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-[#3E2723] text-[#FFD54F]'}">
+              👁️ ${isLockedSecond ? 'Bloqueado' : (isExpanded ? 'Ocultar' : 'Ver')}
+            </button>
+          </div>
+          ${isLockedSecond ? `<div class="bg-[#FFF8E1] border border-[#FFC107] text-[#5D4037] rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold">🔒 Se activará para ver cuando entregues tu primer pedido.</div>` : ''}
+          ${isExpanded ? `
+            <div class="space-y-2.5 pt-2 border-t border-[#EFE7DC]">
+              <div class="text-xs text-[#6E5C56] space-y-1">
+                <div class="flex justify-between"><strong class="text-[#3E2723]">🏠 ${escapeHtml(o.customer?.name || "Cliente")}</strong><strong class="text-[#2E7D32]">Total: ${formatMoney(o.total)}</strong></div>
+                <div class="bg-[#FAF6F0] rounded-xl px-2.5 py-1.5 border border-[#E8DFD5]">📍 ${escapeHtml(o.customer?.address || "Sin dirección")}</div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between"><span class="text-[11px] font-extrabold text-[#3E2723]">🗺️ Mapa</span><button type="button" onclick="openFullScreenMap('${escapeHtml(o.id)}')" class="bg-[#3E2723] text-[#FFD54F] text-[11px] font-black px-2.5 py-1 rounded-lg">⛶ Abrir mapa</button></div>
+                <div id="listOrderMap_${escapeHtml(o.id)}" class="w-full h-56 rounded-2xl border-2 border-[#FFC107] overflow-hidden z-10"></div>
+              </div>
+              ${mine ? `<div class="flex gap-2"><button type="button" onclick="notifyStoreArrived('${escapeHtml(o.id)}')" class="flex-1 bg-[#EF6C00] text-white font-extrabold text-xs py-2.5 px-3 rounded-xl">🏪 Llegué a tienda</button><button type="button" onclick="pickupAndStartTrip('${escapeHtml(o.id)}')" class="flex-1 bg-[#1565C0] text-white font-extrabold text-xs py-2.5 px-3 rounded-xl">📦 Iniciar viaje</button></div>`
+                     : `<button type="button" onclick="acceptOrder('${escapeHtml(o.id)}')" class="w-full bg-[#3E2723] text-[#FFD54F] font-extrabold text-sm py-3 rounded-2xl">✅ Aceptar Pedido</button>`}
+            </div>
+          ` : (!mine ? `<button type="button" onclick="acceptOrder('${escapeHtml(o.id)}')" class="w-full bg-[#3E2723] text-[#FFD54F] font-extrabold text-xs py-2 rounded-xl">✅ Aceptar Pedido</button>` : '')}
+        </article>`;
+      }).join("");
+      visibleOrders.forEach(o => {
+        if (getOrderState(o) !== "Cancelado" && expandedDriverOrderIds.has(o.id)) {
+          const mine = isOrderMine(o) && Boolean(o.driverName || o.driverUsername);
+          const isLockedSecond = mine && firstMyOrderId && o.id !== firstMyOrderId;
+          if (!isLockedSecond) renderListOrderMap(o.id);
+        }
+      });
+    }
+
+    async function updateOrderDoc(id, patch) { if (useFirebase && db) await db.collection("pedidos").doc(id).update(patch); }
+    window.acceptOrderFromAlert = async function() { window.stopDriverAlertLoop(); document.getElementById("newOrderAlertBanner").classList.add("hidden"); const id = latestAlertOrderId || orders.find(o => isOrderActiveState(o) && !o.driverName)?.id; if (id) await acceptOrder(id); else switchView("list"); };
+    window.acceptOrder = async function(id) {
+      if (!currentDriver) { document.getElementById("driverAuthModal")?.classList.remove("hidden"); return; }
+      alertedOrderIds.add(id); window.stopDriverAlertLoop(); document.getElementById("newOrderAlertBanner").classList.add("hidden");
+      driverName = currentDriver.name; localStorage.setItem("angies_driver_name", driverName);
+      activeOrderId = id; localStorage.setItem("angies_driver_active_order", id);
+      await updateOrderDoc(id, { driverName, driverUsername: currentDriver.username, driverAccepted: true, driverAcceptedAt: Date.now(), trackingActive: true });
+      try {
+        const ord = orders.find(x => x.id === id);
+        if (ord && (ord.folioNum || ord.folio) && useFirebase && db) {
+          await db.collection("historial_folios").doc(String(ord.folioNum || ord.id)).set({
+            driverName, driverUsername: currentDriver.username, status: "Asignado", updatedAt: Date.now()
+          }, { merge: true });
+        }
+      } catch (_) {}
+      startRealGpsWatch(); showToast("✅ Pedido aceptado"); renderOrdersList();
+    };
+    window.notifyStoreArrived = async function(id) { await updateOrderDoc(id || activeOrderId, { driverArrivedAtStore: true, driverArrivedAtStoreAt: Date.now(), driverName }); showToast("🏪 Tienda notificada"); };
+    window.pickupAndStartTrip = async function(id) {
+      const targetId = id || activeOrderId; if (!targetId) return;
+      activeOrderId = targetId; localStorage.setItem("angies_driver_active_order", targetId);
+      await updateOrderDoc(targetId, { driverPickedUp: true, tripStarted: true, estado: "En Camino", status: "En Camino", driverName });
+      startRealGpsWatch(); switchView("active"); showToast("📦 ¡Viaje iniciado!");
+    };
+
+    function renderActiveTrip() {
+      const order = orders.find(o => o.id === activeOrderId);
+      const hasTrip = !!order && (isOrderActiveState(order) || (getOrderState(order) === "Cancelado" && order.driverCancelAck !== true));
+      document.getElementById("noActiveTripBox").classList.toggle("hidden", hasTrip);
+      document.getElementById("activeTripBox").classList.toggle("hidden", !hasTrip);
+      if (!hasTrip) return;
+      document.getElementById("tripFolio").textContent = formatearPedidoEnLetra(order.folio || 1);
+      document.getElementById("tripStatusBadge").textContent = getOrderState(order);
+      document.getElementById("tripCustName").textContent = order.customer?.name || "Cliente";
+      document.getElementById("tripCustAddress").textContent = "📍 " + (order.customer?.address || "Puerto Vallarta, Jal.");
+      document.getElementById("tripPayment").textContent = "💳 " + (order.customer?.payment || "Efectivo");
+      document.getElementById("tripTotal").textContent = formatMoney(order.total);
+      document.getElementById("tripItemsList").innerHTML = (order.items || []).map(i => `<span>• <strong>${i.qty}x</strong> ${escapeHtml(i.name)}</span>`).join("");
+      const phoneClean = String(order.customer?.phone || "").replace(/\D/g, "");
+      document.getElementById("btnCallCust").href = phoneClean ? `tel:${phoneClean}` : "#";
+      document.getElementById("btnWaCust").href = phoneClean ? `https://wa.me/52${phoneClean}` : "#";
+      const isPaid = order.paymentConfirmed === true || order.transferConfirmed === true || order.cashPaid === true;
+      const rawPay = String(order.paymentMethod || order.customer?.payment || "Efectivo").toLowerCase();
+      const isTransfer = rawPay.includes("transfer");
+      document.getElementById("tripPaymentAmount").textContent = formatMoney(order.total);
+      const btnCash = document.getElementById("btnConfirmCashPaid"), btnFinish = document.getElementById("btnFinishTrip"), payStatus = document.getElementById("tripPaymentStatusText");
+      if (isTransfer) {
+        btnCash.classList.add("hidden");
+        payStatus.textContent = isPaid ? "✅ Transferencia confirmada por el restaurante." : "⏳ Esperando confirmación del restaurante.";
+      } else {
+        btnCash.classList.toggle("hidden", isPaid);
+        payStatus.textContent = isPaid ? "✅ Pago confirmado." : `Cobra ${formatMoney(order.total)} y confirma abajo.`;
+      }
+      btnFinish.disabled = !isPaid;
+      btnFinish.className = isPaid ? "w-full bg-[#2E7D32] text-white font-extrabold text-sm py-3 px-4 rounded-xl shadow" : "w-full bg-gray-300 text-gray-500 font-extrabold text-sm py-3 px-4 rounded-xl shadow cursor-not-allowed";
+      renderStoreOnlyMap(`🍔 ${storeAddress}`, order);
+    }
+
+    function stopAllGps() { if (gpsWatchId !== null) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; } }
+    function startRealGpsWatch() {
+      stopAllGps(); if (!navigator.geolocation) return;
+      document.getElementById("gpsStateText").textContent = "GPS activo";
+      gpsWatchId = navigator.geolocation.watchPosition(pos => {
+        const now = Date.now();
+        lastDriverCoords = [pos.coords.latitude, pos.coords.longitude];
+        if (now - lastGpsPush < 2500 || !activeOrderId) return;
+        lastGpsPush = now;
+        updateOrderDoc(activeOrderId, { driverLat: pos.coords.latitude, driverLng: pos.coords.longitude, driverLocation: { lat: pos.coords.latitude, lng: pos.coords.longitude, updatedAt: now }, trackingActive: true });
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 2000 });
+    }
+    window.notifyCustomerArrived = async function() { if (!activeOrderId) return; await updateOrderDoc(activeOrderId, { estado: "Llego", status: "Llego", driverArrived: true, clienteEnterado: false }); showToast("🔔 Cliente notificado"); };
+    window.confirmCashPayment = async function() { if (!activeOrderId) return; await updateOrderDoc(activeOrderId, { cashPaid: true, paymentConfirmed: true, paymentConfirmedAt: Date.now() }); showToast("💵 Pago confirmado"); renderActiveTrip(); };
+    window.finishTrip = async function() {
+      const order = orders.find(o => o.id === activeOrderId);
+      if (!(order && (order.paymentConfirmed || order.transferConfirmed || order.cashPaid))) { showToast("⚠️ Confirma el pago primero"); return; }
+      stopAllGps();
+      await updateOrderDoc(activeOrderId, { estado: "Entregado", status: "Entregado", trackingActive: false });
+      activeOrderId = ""; localStorage.removeItem("angies_driver_active_order");
+      showToast("✅ Viaje finalizado"); switchView("list");
+    };
+
+    function renderDriverAccounts() {
+      const panel = document.getElementById("driverAccountsPanel"); if (!panel) return;
+      const relevant = orders.filter(o => getOrderState(o) !== "Cancelado" && (o.paymentConfirmed || o.transferConfirmed || o.cashPaid) && !o.cuentaLiquidada && isOrderMine(o));
+      let cashFood = 0, cashFee = 0, digitalFee = 0, freeDeliveryFee = 0, freeDeliveryCount = 0;
+      relevant.forEach(o => {
+        const fee = getOrderEarning(o);
+        const isFree = o.freeDelivery === true || (Number(o.deliveryFee) === 0 && fee > 0);
+        const raw = String(o.paymentMethod || o.customer?.payment || "Efectivo").toLowerCase();
+        if (isFree) {
+          freeDeliveryCount++;
+          freeDeliveryFee += fee;
+        } else if (raw.includes("transfer") || raw.includes("tarjeta")) {
+          digitalFee += fee;
+        } else {
+          cashFood += Math.max(0, Number(o.total || 0) - fee);
+          cashFee += fee;
+        }
+      });
+      const net = cashFood - digitalFee - freeDeliveryFee;
+      panel.innerHTML = `<div class="bg-[#FAF6F0] border-2 border-[#FFC107] rounded-2xl p-3.5 text-center space-y-2"><div class="text-xs font-extrabold">Balance Neto</div><div class="text-2xl font-black text-[#3E2723]">${formatMoney(Math.abs(net))}</div><div class="text-xs font-bold">${net > 0 ? "Le debes al Restaurante" : net < 0 ? "El Restaurante te debe" : "Cuentas en cero"}</div>${freeDeliveryFee > 0 ? `<div class="bg-[#E8F5E9] border border-[#2E7D32] text-[#1B5E20] rounded-xl px-3 py-2 text-xs font-extrabold">🎁 Envío gratis cubierto por restaurante (${freeDeliveryCount}): +${formatMoney(freeDeliveryFee)}</div>` : ""}</div>`;
+    }
+
+    function syncDriverSessionButtons(v) {
+      document.getElementById("btnDriverLogout")?.classList.toggle("hidden", !v);
+      document.getElementById("btnDriverChangePass")?.classList.toggle("hidden", !v);
+    }
+    window.switchDriverAuthMode = function(mode) {
+      driverAuthMode = mode; const isReg = mode === "register";
+      document.getElementById("driverAuthNameWrap")?.classList.toggle("hidden", !isReg);
+      document.getElementById("driverAuthEmailWrap")?.classList.toggle("hidden", !isReg);
+      document.getElementById("driverAuthTitle").textContent = isReg ? "Registrar Repartidor" : "Repartidor — Iniciar Sesión";
+      document.getElementById("driverAuthSubmitBtn").textContent = isReg ? "Registrarme y Entrar" : "Entrar";
+    };
+    function showDriverAuthError(msg) { const el = document.getElementById("driverAuthError"); if (el) { el.textContent = msg; el.classList.remove("hidden"); } }
+    async function findDriverDocByEmail(emailLower) {
+      if (!useFirebase || !db || !emailLower) return null;
+      const snap = await db.collection("repartidores").where("emailLower", "==", emailLower).limit(1).get();
+      return snap.empty ? null : { id: snap.docs[0].id, data: snap.docs[0].data() || {} };
+    }
+    window.submitDriverAuth = async function() {
+      const user = (document.getElementById("driverAuthUser")?.value || "").trim();
+      const pass = (document.getElementById("driverAuthPass")?.value || "");
+      const name = (document.getElementById("driverAuthName")?.value || "").trim();
+      const email = (document.getElementById("driverAuthEmail")?.value || "").trim();
+      const emailLower = email.toLowerCase();
+      if (!user || !pass) { showDriverAuthError("Ingresa usuario y contraseña."); return; }
+      const docId = encodeURIComponent(user);
+      if (driverAuthMode === "register") {
+        if (!name || !email.includes("@")) { showDriverAuthError("Completa nombre y correo válido."); return; }
+        if (useFirebase && db) {
+          if (await findDriverDocByEmail(emailLower)) { showDriverAuthError("Ese correo ya está registrado."); return; }
+          if ((await db.collection("repartidores").doc(docId).get()).exists) { showDriverAuthError("Ese usuario ya existe."); return; }
+          await db.collection("repartidores").doc(docId).set({ name, username: user, email, emailLower, password: pass, createdAt: Date.now() });
+        }
+        currentDriver = { name, username: user, email };
+      } else {
+        if (useFirebase && db) {
+          const snap = await db.collection("repartidores").doc(docId).get();
+          if (!snap.exists || snap.data()?.password !== pass) { showDriverAuthError("Usuario o contraseña incorrectos."); return; }
+          const d = snap.data() || {};
+          currentDriver = { name: d.name || user, username: d.username || user, email: d.email || "" };
+        } else currentDriver = { name: user, username: user, email: "" };
+      }
+      localStorage.setItem("angies_driver_session", JSON.stringify(currentDriver));
+      driverName = currentDriver.name; localStorage.setItem("angies_driver_name", driverName);
+      const inp = document.getElementById("driverNameInput"); if (inp) { inp.value = driverName; inp.readOnly = true; }
+      document.getElementById("driverAuthModal")?.classList.add("hidden");
+      syncDriverSessionButtons(true); renderOrdersList(); renderDriverAccounts();
+    };
+    window.logoutDriver = function() {
+      if (!confirm("¿Cerrar sesión de repartidor?")) return;
+      stopAllGps(); cleanupListMaps(new Set());
+      localStorage.removeItem("angies_driver_session"); currentDriver = null;
+      syncDriverSessionButtons(false); document.getElementById("driverAuthModal")?.classList.remove("hidden");
+    };
+    window.openDriverRecoverModal = function() { document.getElementById("driverRecoverModal")?.classList.remove("hidden"); };
+    window.closeDriverRecoverModal = function() { document.getElementById("driverRecoverModal")?.classList.add("hidden"); };
+    window.sendDriverResetCode = async function() {
+      const email = (document.getElementById("driverRecoverEmail")?.value || "").trim(), emailLower = email.toLowerCase();
+      const found = await findDriverDocByEmail(emailLower);
+      if (!found) { showToast("⚠️ Correo no encontrado"); return; }
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const resetDocId = encodeURIComponent("repartidores_" + emailLower);
+      await db.collection("password_resets").doc(resetDocId).set({ role: "repartidores", userDocId: found.id, email: emailLower, code, expiresAt: Date.now() + 900000, used: false });
+      driverPendingReset = { resetDocId, userDocId: found.id, code };
+      document.getElementById("driverRecoverEmailLabel").textContent = email;
+      document.getElementById("driverRecoverStep1").classList.add("hidden"); document.getElementById("driverRecoverStep2").classList.remove("hidden");
+      showToast("Código: " + code);
+    };
+    window.confirmDriverPasswordReset = async function() {
+      const codeInp = document.getElementById("driverResetCodeInput").value.trim(), newPass = document.getElementById("driverNewPassInput").value;
+      if (!driverPendingReset || driverPendingReset.code !== codeInp || !newPass) { showToast("⚠️ Código inválido"); return; }
+      await db.collection("repartidores").doc(driverPendingReset.userDocId).update({ password: newPass, updatedAt: Date.now() });
+      await db.collection("password_resets").doc(driverPendingReset.resetDocId).update({ used: true });
+      showToast("✅ Contraseña actualizada"); closeDriverRecoverModal();
+    };
+    window.openDriverChangePassModal = function() { if (!currentDriver) return; document.getElementById("driverChangePassModal")?.classList.remove("hidden"); };
+    window.closeDriverChangePassModal = function() { document.getElementById("driverChangePassModal")?.classList.add("hidden"); };
+    window.submitDriverChangePassword = async function() {
+      const cur = document.getElementById("driverCurrentPassInput").value, nw = document.getElementById("driverChangeNewPassInput").value, cf = document.getElementById("driverChangeConfirmPassInput").value;
+      if (!currentDriver || !nw || nw !== cf) { showToast("⚠️ Verifica los campos"); return; }
+      const docId = encodeURIComponent(currentDriver.username);
+      const snap = await db.collection("repartidores").doc(docId).get();
+      if (!snap.exists || snap.data()?.password !== cur) { showToast("⚠️ Contraseña actual incorrecta"); return; }
+      await db.collection("repartidores").doc(docId).update({ password: nw, updatedAt: Date.now() });
+      showToast("✅ Contraseña actualizada"); closeDriverChangePassModal();
+    };
+
+    function init() {
+      const inp = document.getElementById("driverNameInput"); if (inp) inp.value = driverName;
+      if (typeof firebase !== "undefined") {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore(); useFirebase = true;
+        document.getElementById("connDot").className = "w-2 h-2 rounded-full bg-green-500 animate-pulse";
+        document.getElementById("connText").textContent = "En vivo";
+        db.collection("config").doc("negocio").onSnapshot(doc => {
+          if (!doc.exists) return;
+          const d = doc.data() || {};
+          storeAddress = d.address || d.direccion || storeAddress;
+          if (Number.isFinite(Number(d.deliveryFee))) defaultDeliveryFee = Number(d.deliveryFee);
+          document.getElementById("headerTitle").textContent = d.titulo || d.title || "Hamburguesas y Alitas Angies";
+          document.getElementById("headerAddress").textContent = `📍 ${storeAddress}`;
+          document.getElementById("headerHours").textContent = `🕠 ${d.horario || d.hours || "5:30 PM - 10:30 PM"}`;
+          const rBadge = document.getElementById("headerRestDayBadge"); if (rBadge) rBadge.textContent = `Descanso: ${d.restDays || d.diasDescanso || "Lunes"}`;
+          const logoEl = document.getElementById("headerLogo");
+          if (logoEl) {
+            if (d.logo) logoEl.innerHTML = `<img src="${escapeHtml(d.logo)}" class="w-full h-full object-cover" />`;
+            else logoEl.textContent = "🛵";
+          }
+          const cleanPhone = String(d.phone || d.telefono || "").replace(/\D/g, "");
+          if (cleanPhone) { document.getElementById("btnCallRestaurantHeader").href = `tel:${cleanPhone}`; document.getElementById("btnCallRestaurantHeader").classList.remove("hidden"); document.getElementById("btnCallRestaurantTrip").href = `tel:${cleanPhone}`; document.getElementById("btnCallRestaurantTrip").classList.remove("hidden"); }
+          if (Number(d.storeLat) && Number(d.storeLng)) { STORE_FIXED_COORDS[0] = Number(d.storeLat); STORE_FIXED_COORDS[1] = Number(d.storeLng); }
+          applySyncedTheme(d.theme || "classic");
+          renderActiveTrip();
+        });
+        db.collection("pedidos").onSnapshot(snap => {
+          orders = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          if (!initialOrdersSnapshotDone) {
+            orders.forEach(o => { if (o.paymentConfirmed || o.transferConfirmed || o.cashPaid) knownTransferConfirmedIds.add(o.id); if (!isOrderActiveState(o) || o.driverName) alertedOrderIds.add(o.id); });
+            const firstUnassigned = orders.find(o => isOrderActiveState(o) && !o.driverName && !alertedOrderIds.has(o.id));
+            initialOrdersSnapshotDone = true;
+            if (firstUnassigned) { alertedOrderIds.add(firstUnassigned.id); latestAlertOrderId = firstUnassigned.id; triggerDriverNewOrderAlert(`${formatearPedidoEnLetra(firstUnassigned.folioNum || firstUnassigned.folio || firstUnassigned.id)} disponible`, getOrderEarning(firstUnassigned)); }
+          } else {
+            const newest = orders.find(o => isOrderActiveState(o) && !o.driverName && !alertedOrderIds.has(o.id));
+            if (newest) { alertedOrderIds.add(newest.id); latestAlertOrderId = newest.id; triggerDriverNewOrderAlert(`${formatearPedidoEnLetra(newest.folioNum || newest.folio || newest.id)} disponible`, getOrderEarning(newest)); }
+            orders.forEach(o => {
+              const paid = o.paymentConfirmed || o.transferConfirmed;
+              if (paid && !knownTransferConfirmedIds.has(o.id) && (o.id === activeOrderId || isOrderMine(o))) {
+                document.getElementById("transferConfirmedText").textContent = `Pago confirmado de ${formatearPedidoEnLetra(o.folio || 1)}.`;
+                document.getElementById("transferConfirmedBanner").classList.remove("hidden");
+              }
+              if (paid) knownTransferConfirmedIds.add(o.id);
+            });
+          }
+          const unack = orders.find(o => getOrderState(o) === "Cancelado" && o.driverCancelAck !== true && (o.id === activeOrderId || isOrderMine(o)));
+          if (unack) showCancelledModal(unack);
+          renderOrdersList(); renderActiveTrip(); renderDriverAccounts();
+        });
+      }
+      if (!currentDriver) document.getElementById("driverAuthModal")?.classList.remove("hidden");
+      else { driverName = currentDriver.name; if (inp) { inp.value = driverName; inp.readOnly = true; } syncDriverSessionButtons(true); }
+    }
+    init();
+  </script>
+</body>
+</html>
