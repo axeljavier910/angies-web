@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6D4C41" />
+  <title>App Cliente - Hamburguesas y Alitas Angies</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    input, textarea, select { -webkit-user-select: text !important; user-select: text !important; touch-action: manipulation; pointer-events: auto !important; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #FAF6F0; color: #2B1B17; }
+    #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-120px); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 9999; pointer-events: none; }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes zeroFeeHop {
+      0%, 100% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-6px) scale(1.03); }
+      75% { transform: translateY(-2px) scale(1.01); }
+    }
+    .zero-fee-hop { animation: zeroFeeHop 1.5s ease-in-out infinite; }
+    @keyframes offerPulseRed {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.7); }
+      50% { transform: scale(1.06); box-shadow: 0 0 12px 3px rgba(211, 47, 47, 0.45); }
+    }
+    .offer-badge-red { animation: offerPulseRed 1.3s ease-in-out infinite; }
+    .offer-card-red { border-color: #DC2626 !important; box-shadow: 0 8px 22px rgba(220, 38, 38, 0.22) !important; background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 35%) !important; }
+    @keyframes activeOrderRedLight {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.85), 0 0 8px 2px rgba(239, 68, 68, 0.75); }
+      50% { transform: scale(1.12); box-shadow: 0 0 0 5px rgba(220, 38, 38, 0), 0 0 14px 4px rgba(239, 68, 68, 0.95); }
+    }
+    .tracking-active-red-light { animation: activeOrderRedLight 1.15s ease-in-out infinite; }
+    :root {
+      --theme-grad-from: #6D4C41; --theme-grad-to: #4E342E; --theme-dark: #3E2723; --theme-accent: #FFC107;
+      --theme-accent-light: #FFD54F; --theme-title: #FFE066; --theme-bg: #FAF6F0; --theme-header-text: #FAF6F0;
+      --theme-header-sub: #FFE082; --theme-btn-bg: #3E2723; --theme-btn-text: #FFD54F; --theme-accent-btn-bg: #FFC107;
+      --theme-accent-btn-text: #3E2723; --theme-toast-bg: #4E342E; --theme-toast-text: #FFD54F; --theme-toast-border: #FFC107;
+      --theme-badge-bg: #3E2723; --theme-badge-text: #FFD54F; --theme-alert-bg-from: #4E342E; --theme-alert-bg-to: #3E2723;
+      --theme-alert-text: #FAF6F0; --theme-alert-title: #FFE066; --theme-alert-border: #FFC107; --theme-nav-bg: #4E342E;
+      --theme-nav-text: #EFEBE9; --theme-nav-active-bg: rgba(255, 193, 7, 0.25); --theme-nav-active-text: #FFD54F;
+      --theme-body-text: #2B1B17;
+    }
+    body { background-color: var(--theme-bg) !important; color: var(--theme-body-text) !important; transition: background-color 0.25s ease, color 0.25s ease; }
+    header { background: linear-gradient(to right, var(--theme-grad-from), var(--theme-grad-to)) !important; border-bottom-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    header h1, #headerTitle { color: var(--theme-title) !important; }
+    header p, #headerHours { color: var(--theme-header-text) !important; }
+    #headerAddress { color: var(--theme-header-sub) !important; }
+    #headerLogo { background-color: var(--theme-accent) !important; border-color: var(--theme-accent) !important; color: var(--theme-accent-btn-text) !important; }
+    #headerRestDayBadge { background-color: var(--theme-badge-bg) !important; color: var(--theme-badge-text) !important; border-color: var(--theme-accent) !important; }
+    #btnCallRestaurantHeader { background: linear-gradient(to right, var(--theme-accent), var(--theme-accent-light)) !important; color: var(--theme-accent-btn-text) !important; border-color: var(--theme-header-text) !important; }
+    #clientNameBannerCard { border-color: var(--theme-accent) !important; }
+    #btnClientChangePass { background-color: var(--theme-accent-btn-bg) !important; color: var(--theme-accent-btn-text) !important; border-color: var(--theme-dark) !important; }
+    #btnClientLogout { background-color: var(--theme-btn-bg) !important; color: var(--theme-btn-text) !important; border-color: var(--theme-accent) !important; }
+    footer, footer > div { background: linear-gradient(to right, var(--theme-grad-to), var(--theme-dark)) !important; border-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    #toast { background-color: var(--theme-toast-bg) !important; color: var(--theme-toast-text) !important; border-color: var(--theme-toast-border) !important; }
+    #driverArrivedCard { background: linear-gradient(135deg, var(--theme-alert-bg-from), var(--theme-alert-bg-to)) !important; color: var(--theme-alert-text) !important; border-color: var(--theme-alert-border) !important; }
+    nav.fixed { background-color: var(--theme-nav-bg) !important; border-top-color: var(--theme-accent) !important; }
+    nav.fixed .mob-tab-btn { color: var(--theme-nav-text) !important; }
+    nav.fixed .mob-tab-btn[class*="bg-"] { background-color: var(--theme-nav-active-bg) !important; color: var(--theme-nav-active-text) !important; }
+    .tab-btn[class*="bg-[#3E2723]"], .ch-filter-btn[class*="bg-[#3E2723]"] { background-color: var(--theme-btn-bg) !important; color: var(--theme-btn-text) !important; border-color: var(--theme-btn-bg) !important; }
+    #cartBadgeDesktop, #cartBadgeMobile, #historyBadgeDesktop, #historyBadgeMobile { background-color: var(--theme-accent) !important; color: var(--theme-accent-btn-text) !important; }
+  </style>
+</head>
+<body class="pb-32 md:pb-12">
+  <div id="clientAuthModal" class="hidden fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-4xl mb-1">🍔👤</div>
+        <h2 id="clientAuthTitle" class="text-xl font-black text-[#3E2723]">Iniciar Sesión</h2>
+      </div>
+      <div class="flex gap-2 bg-[#EFE7DC] p-1 rounded-2xl">
+        <button type="button" id="clientTabLogin" onclick="switchClientAuthMode('login')" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#3E2723] text-[#FFD54F]">Iniciar Sesión</button>
+        <button type="button" id="clientTabRegister" onclick="switchClientAuthMode('register')" class="flex-1 py-2 rounded-xl text-xs font-extrabold text-[#4E342E]">Registrarme</button>
+      </div>
+      <div class="space-y-2.5">
+        <div id="clientAuthNameWrap" class="hidden">
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Tu nombre *</label>
+          <input type="text" id="clientAuthName" placeholder="Ej. Sofía Ramírez" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+        <div id="clientAuthEmailWrap" class="hidden">
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Correo electrónico *</label>
+          <input type="email" id="clientAuthEmail" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Usuario *</label>
+          <input type="text" id="clientAuthUser" placeholder="Letras, números o signos" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Contraseña *</label>
+          <input type="password" id="clientAuthPass" placeholder="Sin restricciones" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+      </div>
+      <div id="clientAuthError" class="hidden text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center"></div>
+      <button type="button" id="clientAuthSubmitBtn" onclick="submitClientAuth()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl shadow-lg active:scale-95 transition">Entrar</button>
+      <button type="button" id="clientForgotPassBtn" onclick="openClientRecoverModal()" class="w-full bg-white text-[#3E2723] border-2 border-[#3E2723] font-extrabold text-xs py-2.5 rounded-2xl active:scale-95 transition">🔐 Recuperar contraseña por correo</button>
+    </div>
+  </div>
+
+  <div id="driverArrivedModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div id="driverArrivedCard" class="bg-gradient-to-b from-[#FF9800] to-[#FFC107] text-[#3E2723] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-4 border-white animate-bounce">
+      <div class="text-6xl mb-2">🛵🔔</div>
+      <h2 class="text-2xl font-black leading-tight">¡TU REPARTIDOR YA LLEGÓ!</h2>
+      <p id="driverArrivedText" class="text-sm font-bold mt-2">El repartidor está afuera con tu pedido.</p>
+      <div id="arrivalClabeBox" class="hidden mt-4 bg-[#E3F2FD] border-2 border-[#1565C0] rounded-2xl p-3.5 text-left space-y-2 shadow-inner">
+        <div class="text-xs font-extrabold text-[#0D47A1]">🏦 Pago con transferencia — Cuenta CLABE:</div>
+        <div class="flex items-center justify-between gap-2 bg-white border border-[#90CAF9] rounded-xl px-3 py-2.5">
+          <span id="arrivalClabeNumber" class="font-mono font-black text-sm text-[#0D47A1] tracking-wider break-all select-all">No configurada</span>
+          <button type="button" onclick="copyClabeNumber()" class="shrink-0 bg-[#1565C0] hover:bg-[#0D47A1] text-white font-extrabold text-xs px-3 py-1.5 rounded-lg shadow active:scale-95 transition">📋 Copiar</button>
+        </div>
+        <p id="arrivalClabeTotal" class="text-[11px] font-bold text-[#1565C0]">Total a transferir: $0.00</p>
+      </div>
+      <button onclick="confirmDriverArrival()" class="mt-5 w-full bg-[#3E2723] text-[#FFD54F] font-black text-base py-3.5 rounded-2xl shadow-lg active:scale-95 transition">✅ ¡Ya voy / Enterado!</button>
+    </div>
+  </div>
+
+  <div id="toast" class="border-2 px-5 py-2.5 rounded-full font-bold text-sm shadow-2xl whitespace-nowrap max-w-[92vw] truncate">✅ Listo</div>
+
+  <!-- CABECERA REACOMODADA Y ESTÉTICA -->
+  <header class="sticky top-0 z-40 shadow-lg border-b-4">
+    <div class="max-w-4xl mx-auto px-4 py-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div id="headerLogo" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-md shrink-0 overflow-hidden border-2">🍔</div>
+          <div class="min-w-0 flex-1">
+            <h1 id="headerTitle" class="text-sm sm:text-xl font-black leading-snug break-words whitespace-normal">Hamburguesas y Alitas Angies</h1>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              <span id="headerRestDayBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap">Descanso: Lunes</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col items-end gap-1.5 shrink-0">
+          <span id="connBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF6F0]/95 text-[#2C1810] border border-[#FFC107]/70 text-[10px] font-black shadow-sm leading-none">
+            <span id="connDot" class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span><span id="connText">En vivo</span>
+          </span>
+          <a id="btnCallRestaurantHeader" href="#" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-black text-[11px] shadow-md border whitespace-nowrap active:scale-95 transition">📞 Llamar</a>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] sm:text-xs bg-black/15 rounded-xl px-3 py-1.5">
+        <span id="headerAddress" class="font-semibold break-words whitespace-normal leading-snug">📍 Calle Alameda 339, Col. El Calvario, Puerto Vallarta, Jalisco</span>
+        <span id="headerHours" class="font-bold whitespace-normal leading-snug opacity-95">🕠 5:30 PM - 10:30 PM</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- DIV DE NOMBRE DEL CLIENTE DEBAJO DE LA CABECERA -->
+  <div id="clientNameBanner" class="max-w-4xl mx-auto px-4 mt-3">
+    <div id="clientNameBannerCard" class="bg-white rounded-2xl px-4 py-2.5 shadow-sm border-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div class="flex items-center gap-2 min-w-0 w-full sm:flex-1">
+        <span class="text-lg shrink-0">👤</span>
+        <div class="min-w-0 flex-1">
+          <div class="text-[10px] font-extrabold uppercase tracking-wide text-[#6E5C56]">Cliente</div>
+          <div id="clientNameDisplay" class="text-sm sm:text-base font-black text-[#3E2723] break-words whitespace-normal leading-snug">Invitado (inicia sesión)</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-1.5 w-full sm:w-auto shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[#EFE7DC]">
+        <button type="button" id="btnClientChangePass" onclick="openClientChangePassModal()" class="hidden px-3 py-1.5 rounded-xl border text-xs font-black shadow active:scale-95 transition whitespace-nowrap">🔑 Cambiar contraseña</button>
+        <button type="button" id="btnClientLogout" onclick="logoutClient()" class="hidden px-3 py-1.5 rounded-xl border text-xs font-black shadow active:scale-95 transition whitespace-nowrap">🚪 Salir</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-4xl mx-auto px-4 mt-3 hidden md:block">
+    <nav class="flex gap-1.5 bg-[#EFE7DC] p-1 rounded-2xl shadow-inner">
+      <button onclick="switchTab('menu')" data-tab="menu" class="tab-btn flex-1 py-2 px-3 rounded-xl font-extrabold text-xs bg-[#3E2723] text-[#FFD54F] shadow">🍔 Menú</button>
+      <button onclick="switchTab('cart')" data-tab="cart" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs text-[#4E342E]">🛒 Carrito <span id="cartBadgeDesktop" class="bg-[#FFC107] text-[#3E2723] text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span></button>
+      <button onclick="switchTab('tracking')" data-tab="tracking" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs text-[#4E342E] relative">🛵 Mi Pedido <span id="trackingBadgeDesktop" class="hidden ml-1 bg-red-600 text-white text-[10px] font-black min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full tracking-active-red-light border border-white">0</span></button>
+      <button onclick="switchTab('history')" data-tab="history" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs text-[#4E342E]">📜 Historial <span id="historyBadgeDesktop" class="bg-[#3E2723] text-[#FFD54F] text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span></button>
+    </nav>
+  </div>
+
+  <main class="max-w-4xl mx-auto px-4 py-4">
+    <section id="view-menu">
+      <input type="text" id="searchInput" oninput="renderMenu()" placeholder="Buscar hamburguesa, alitas, bebidas..." class="w-full px-4 py-3 rounded-2xl border border-[#DFD3C3] bg-white text-sm mb-3 outline-none" />
+      <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-4"></div>
+      <div id="menuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <section id="view-cart" class="hidden space-y-4">
+      <div id="cartEmptyState" class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC]">
+        <div class="text-5xl mb-3">🛒</div>
+        <h2 class="text-lg font-extrabold text-[#3E2723]">Tu carrito está vacío</h2>
+        <button onclick="switchTab('menu')" class="mt-4 bg-[#FFC107] text-[#3E2723] font-extrabold px-6 py-3 rounded-xl">Ver Menú</button>
+      </div>
+
+      <div id="cartContent" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC]">
+          <div id="cartItemsList" class="divide-y divide-[#EFE7DC]"></div>
+          <div class="pt-3 mt-2 border-t space-y-1.5 text-sm">
+            <div class="flex justify-between text-[#5D4037] font-semibold"><span>Subtotal</span><span id="summarySubtotal">$0.00</span></div>
+            <div id="summarySavingsRow" class="hidden justify-between text-[#2E7D32] font-extrabold text-xs sm:text-sm bg-[#E8F5E9] px-2.5 py-1.5 rounded-xl border border-[#A5D6A7]"><span>🎉 Ahorro por oferta</span><span id="summarySavings">$0.00</span></div>
+            <div class="flex justify-between items-center text-[#5D4037] font-semibold gap-2"><span id="summaryDeliveryLabel">🛵 Cobro por envío</span><span id="summaryDeliveryFee" class="font-bold">$40.00</span></div>
+            <div class="flex justify-between pt-2 border-t text-lg font-black text-[#3E2723] items-center">
+              <span>Total a pagar</span>
+              <span class="text-right"><span id="summaryTotalRegular" class="hidden text-xs text-gray-400 line-through font-bold mr-1.5">$0.00</span><span id="summaryTotal">$0.00</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] space-y-3">
+          <h3 class="text-base font-extrabold text-[#3E2723]">📍 Dirección de entrega</h3>
+          <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Tu nombre *</label><input type="text" id="custName" onclick="forceFocusInput(this)" placeholder="Ej. Sofía Ramírez" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-sm" /></div>
+          <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Teléfono / WhatsApp *</label><input type="tel" id="custPhone" onclick="forceFocusInput(this)" placeholder="Ej. 322 123 4567" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-sm" /></div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-bold text-[#4E342E]">Activa GPS para mandar dirección *</label>
+              <button type="button" id="btnActivateGPS" onclick="activateClientGPS()" class="bg-[#1565C0] text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow flex items-center justify-center gap-1.5 active:scale-95 transition text-center leading-tight shrink-0">📡 Compartir ubicación</button>
+            </div>
+            <input type="text" id="custAddress" readonly disabled placeholder="Comparte tu ubicación con el botón GPS para llenar tu dirección..." class="w-full px-3.5 py-3 rounded-xl border border-[#D8CBBF] bg-[#EFE7DC]/70 text-sm font-semibold text-[#3E2723] cursor-not-allowed" />
+            <div id="gpsClientStatus" class="hidden text-[11px] font-bold text-[#2E7D32] bg-[#E8F5E9] border border-[#A5D6A7] rounded-lg px-2.5 py-1.5">✅ Ubicación GPS activa</div>
+          </div>
+          <div class="bg-[#FAF6F0] border border-[#DFD3C3] rounded-xl p-3 space-y-2">
+            <div class="text-xs font-extrabold text-[#3E2723]">🗺️ Mapa del restaurante y verificación de dirección</div>
+            <div id="checkoutStoreMap" class="w-full h-48 rounded-xl border-2 border-[#FFC107] overflow-hidden z-10"></div>
+          </div>
+          <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Referencia / Notas</label><input type="text" id="custRef" onclick="forceFocusInput(this)" placeholder="Portón negro, tocar timbre..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-sm" /></div>
+          <div class="space-y-2.5 pt-1">
+            <label class="block text-xs font-bold text-[#4E342E]">💳 Método de pago *</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button type="button" id="btnPayCash" onclick="selectPaymentMethod('Efectivo')" class="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#2E7D32] bg-[#E8F5E9] text-[#1B5E20] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition">💵 <span>Efectivo</span></button>
+              <button type="button" id="btnPayTransfer" onclick="selectPaymentMethod('Transferencia')" class="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#D8CBBF] bg-[#FAF6F0] text-[#4E342E] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition">🏦 <span>Transferencia</span></button>
+              <button type="button" id="btnPayCard" onclick="selectPaymentMethod('Tarjeta (Débito/Crédito)')" class="flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#D8CBBF] bg-[#FAF6F0] text-[#4E342E] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition">💳 <span>Tarjeta (Terminal)</span></button>
+            </div>
+            <div id="cardTerminalBox" class="hidden mt-2.5 bg-[#F3E5F5] border-2 border-[#AB47BC] rounded-2xl p-3 text-xs text-[#4A148C] space-y-1">
+              <div class="font-black text-sm">💳 Pago con Tarjeta (Débito o Crédito) al recibir</div>
+              <p class="font-bold">El repartidor llevará la terminal inalámbrica al entregar tu pedido.</p>
+            </div>
+            <div id="transferClabeBox" class="hidden bg-[#E3F2FD] border-2 border-[#1565C0] rounded-2xl p-3.5 space-y-2">
+              <div class="text-xs font-extrabold text-[#0D47A1]">🏦 Cuenta CLABE para transferencia:</div>
+              <div class="flex items-center justify-between gap-2 bg-white border border-[#90CAF9] rounded-xl px-3 py-2.5">
+                <span id="displayClabeNumber" class="font-mono font-black text-sm text-[#0D47A1] tracking-wider break-all select-all">No configurada</span>
+                <button type="button" onclick="copyClabeNumber()" class="shrink-0 bg-[#1565C0] hover:bg-[#0D47A1] text-white font-extrabold text-xs px-3 py-1.5 rounded-lg shadow active:scale-95 transition">📋 Copiar</button>
+              </div>
+            </div>
+          </div>
+          <button id="btnPlaceOrder" onclick="placeOrder()" class="w-full bg-[#3E2723] text-[#FFD54F] font-extrabold text-base py-4 rounded-2xl shadow-lg">✅ Confirmar Pedido Directo</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-tracking" class="hidden space-y-4">
+      <div id="trackingEmpty" class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC]">
+        <div class="text-5xl mb-3">🛵</div>
+        <h2 class="text-lg font-extrabold text-[#3E2723]">Aún no tienes un pedido activo</h2>
+      </div>
+      <div id="trackingActive" class="hidden space-y-4">
+        <div id="multiOrdersListBox" class="hidden space-y-2.5 mb-3">
+          <div class="text-xs font-extrabold text-[#3E2723] px-1">🛵 Tus pedidos activos (<span id="multiOrdersCount">0</span>/2):</div>
+          <div id="multiOrdersCards" class="space-y-2"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] space-y-3">
+          <div class="flex justify-between items-center">
+            <span id="trackFolio" class="text-xl font-black text-[#3E2723]">#ANG</span>
+            <span id="trackStatusPill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFF3E0] text-[#EF6C00]">Recibido</span>
+          </div>
+          <div id="trackCustomerInfo" class="text-xs text-[#4E342E] bg-[#FAF6F0] rounded-xl p-2.5"></div>
+          <div id="trackTransferClabeBox" class="hidden bg-[#E3F2FD] border-2 border-[#1565C0] rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-extrabold text-[#0D47A1]">🏦 Pago con transferencia — Cuenta CLABE:</div>
+            <div class="flex items-center justify-between gap-2 bg-white border border-[#90CAF9] rounded-xl px-3 py-2.5">
+              <span id="trackClabeNumber" class="font-mono font-black text-sm text-[#0D47A1] tracking-wider break-all select-all">No configurada</span>
+              <button type="button" onclick="copyClabeNumber()" class="shrink-0 bg-[#1565C0] hover:bg-[#0D47A1] text-white font-extrabold text-xs px-3 py-1.5 rounded-lg shadow active:scale-95 transition">📋 Copiar</button>
+            </div>
+            <p id="trackClabeTotal" class="text-[11px] font-bold text-[#1565C0]">Total a transferir: $0.00</p>
+          </div>
+          <div id="driverEtaNotice" class="hidden bg-gradient-to-r from-[#E3F2FD] to-[#BBDEFB] border-2 border-[#1565C0] text-[#0D47A1] rounded-2xl p-3.5 shadow-sm flex items-center gap-3">
+            <div class="text-3xl shrink-0">🛵</div>
+            <div class="min-w-0 flex-1">
+              <div id="driverEtaNoticeTitle" class="text-sm font-black leading-tight">Calculando tiempo de llegada...</div>
+              <div id="driverEtaNoticeDetail" class="text-[11px] font-semibold text-[#1565C0] mt-0.5 leading-snug">Considerando el trayecto al restaurante y después a tu domicilio.</div>
+            </div>
+          </div>
+          <div id="orderTimelineBox" class="bg-[#FAF6F0] border-2 border-[#E8DFD5] rounded-2xl p-3.5 space-y-2.5">
+            <div class="text-xs font-black text-[#3E2723] flex items-center justify-between">
+              <span>📈 Avance de tu pedido</span>
+              <span id="timelineCurrentLabel" class="text-[11px] font-extrabold text-[#EF6C00]">En preparación</span>
+            </div>
+            <div class="relative flex items-start justify-between gap-1 pt-1">
+              <div class="absolute top-[18px] left-[16%] right-[16%] h-1.5 bg-[#DFD3C3] rounded-full overflow-hidden">
+                <div id="timelineProgressBar" class="h-full bg-[#2E7D32] transition-all duration-500" style="width: 0%;"></div>
+              </div>
+              <div class="relative z-10 flex flex-col items-center flex-1 text-center">
+                <div id="tlDot1" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow bg-[#FFC107] text-[#3E2723]">👨‍🍳</div>
+                <span id="tlText1" class="text-[10px] sm:text-xs font-extrabold text-[#3E2723] mt-1.5 leading-tight">Pedido en preparación</span>
+              </div>
+              <div class="relative z-10 flex flex-col items-center flex-1 text-center">
+                <div id="tlDot2" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow bg-[#DFD3C3] text-[#6E5C56]">🏪</div>
+                <span id="tlText2" class="text-[10px] sm:text-xs font-bold text-[#6E5C56] mt-1.5 leading-tight">Repartidor llegó a tienda</span>
+              </div>
+              <div class="relative z-10 flex flex-col items-center flex-1 text-center">
+                <div id="tlDot3" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow bg-[#DFD3C3] text-[#6E5C56]">✅</div>
+                <span id="tlText3" class="text-[10px] sm:text-xs font-bold text-[#6E5C56] mt-1.5 leading-tight">Pedido entregado</span>
+              </div>
+            </div>
+          </div>
+          <div id="cancelOrderBox" class="hidden space-y-2">
+            <div id="cancelTimerBanner" class="flex items-center justify-between gap-2 bg-[#FFF8E1] border-2 border-[#FFC107] rounded-xl px-3.5 py-2 text-xs font-extrabold text-[#3E2723]">
+              <span>⏱️ Tiempo para cancelar antes de preparación:</span>
+              <span id="cancelCountdownBadge" class="bg-[#3E2723] text-[#FFD54F] font-black px-2.5 py-0.5 rounded-full text-sm tabular-nums">30s</span>
+            </div>
+            <button id="btnCancelClientOrder" type="button" onclick="cancelClientOrder()" class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm py-3 px-4 rounded-xl shadow active:scale-95 transition">❌ Cancelar pedido (30s)</button>
+            <p id="cancelOrderNote" class="text-[11px] text-[#6E5C56] text-center">Tienes 30 segundos antes de que se active "En preparación" en cocina.</p>
+          </div>
+          <div class="bg-[#FAF6F0] border border-[#E8DFD5] rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-extrabold text-[#3E2723]">
+              <span>📍 Ubicaciones del pedido</span>
+              <span id="trackEtaBadge" class="bg-[#FFF8E1] border border-[#FFC107] text-[#3E2723] px-2.5 py-0.5 rounded-full text-[11px]">⏱️ En espera</span>
+            </div>
+            <div class="grid grid-cols-1 gap-2 text-xs">
+              <div class="bg-[#FFF8E1] border border-[#FFE082] rounded-xl px-3 py-2">
+                <div class="font-extrabold text-[#3E2723]">🍔 Restaurante</div>
+                <div id="trackStoreAddress" class="text-[#5D4037] mt-0.5">Calle Alameda 339, Col. El Calvario, Puerto Vallarta, Jalisco</div>
+              </div>
+              <div class="bg-[#E3F2FD] border border-[#90CAF9] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-[#1565C0]">🛵 Repartidor (GPS en vivo)</div>
+                  <div id="trackDriverInfo" class="text-[#0D47A1] mt-0.5">Por asignar</div>
+                </div>
+                <span id="trackDriverStatusBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black bg-[#ECEFF1] text-[#546E7A] border border-[#CFD8DC]">En espera</span>
+              </div>
+              <div class="bg-[#E8F5E9] border border-[#A5D6A7] rounded-xl px-3 py-2">
+                <div class="font-extrabold text-[#2E7D32]">🏠 Tu domicilio (Cliente)</div>
+                <div id="trackCustAddress" class="text-[#1B5E20] mt-0.5">—</div>
+              </div>
+            </div>
+            <div id="trackStoreMap" class="w-full h-52 rounded-xl border-2 border-[#FFC107] overflow-hidden z-10"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-history" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 class="text-lg font-extrabold text-[#3E2723]">📜 Historial de Pedidos</h2>
+          <p class="text-xs text-[#6E5C56]">Pedidos entregados y cancelados.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="historyCountLabel" class="bg-[#E8F5E9] text-[#2E7D32] text-xs font-black px-3 py-1 rounded-full">0 entregados • 0 cancelados</span>
+          <button type="button" id="btnClearLocalHistory" onclick="clearLocalClientHistory()" class="hidden bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold px-3 py-1.5 rounded-full shadow active:scale-95 transition">🗑️ Borrar historial</button>
+        </div>
+      </div>
+      <div id="historyFilterBar" class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="setClientHistoryFilter('todos')" data-hfilter="todos" class="ch-filter-btn py-2 px-2.5 rounded-xl text-xs font-extrabold border-2 bg-[#3E2723] text-[#FFD54F] border-[#3E2723]">Todos</button>
+        <button type="button" onclick="setClientHistoryFilter('entregados')" data-hfilter="entregados" class="ch-filter-btn py-2 px-2.5 rounded-xl text-xs font-extrabold border-2 bg-white text-[#2E7D32] border-[#DFD3C3]">✅ Entregados</button>
+        <button type="button" onclick="setClientHistoryFilter('cancelados')" data-hfilter="cancelados" class="ch-filter-btn py-2 px-2.5 rounded-xl text-xs font-extrabold border-2 bg-white text-red-700 border-[#DFD3C3]">❌ Cancelados</button>
+      </div>
+      <div id="clientHistoryList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <footer class="max-w-4xl mx-auto px-4 mt-6 mb-4">
+    <div class="rounded-3xl px-5 py-5 text-center shadow-xl border-2">
+      <div id="dailyOfferBannerBox" class="hidden zero-fee-hop inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#D32F2F] via-[#E53935] to-[#D32F2F] text-[#FFEB3B] font-black text-base sm:text-lg px-5 py-2.5 rounded-full shadow-xl border-2 border-[#FFEB3B] leading-tight">
+        <span>⚡</span><span id="dailyOfferBannerText"></span><span>⚡</span>
+      </div>
+      <p id="footerServiceArea" class="text-sm sm:text-base font-extrabold mt-3 tracking-wide">Servicio en todo Puerto Vallarta</p>
+      <p class="text-[11px] font-semibold opacity-90 mt-2 pt-2 border-t border-white/20">© 2026 Axel Javier González Becerra. Todos los derechos reservados.</p>
+    </div>
+  </footer>
+
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 border-t-4 flex gap-1.5 z-40 px-2.5 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.2)]">
+    <button onclick="switchTab('menu')" data-tab="menu" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl bg-[#FFC107]/25 text-[#FFD54F] font-extrabold text-sm active:scale-95 transition"><span class="text-2xl leading-none">🍔</span><span>Menú</span></button>
+    <button onclick="switchTab('cart')" data-tab="cart" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl text-[#EFEBE9] font-bold text-sm active:scale-95 transition relative"><span class="text-2xl leading-none">🛒</span><span>Carrito</span><span id="cartBadgeMobile" class="absolute top-1.5 right-[18%] text-xs font-black min-w-[22px] h-[22px] flex items-center justify-center px-1 rounded-full shadow">0</span></button>
+    <button onclick="switchTab('tracking')" data-tab="tracking" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl text-[#EFEBE9] font-bold text-sm active:scale-95 transition relative"><span class="text-2xl leading-none">🛵</span><span>Mi Pedido</span><span id="trackingBadgeMobile" class="hidden absolute top-1.5 right-[16%] bg-red-600 text-white text-xs font-black min-w-[22px] h-[22px] flex items-center justify-center px-1 rounded-full shadow tracking-active-red-light border-2 border-white">0</span></button>
+    <button onclick="switchTab('history')" data-tab="history" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl text-[#EFEBE9] font-bold text-sm active:scale-95 transition relative"><span class="text-2xl leading-none">📜</span><span>Historial</span><span id="historyBadgeMobile" class="absolute top-1.5 right-[16%] text-[10px] font-black min-w-[18px] h-[18px] flex items-center justify-center px-1 rounded-full shadow">0</span></button>
+  </nav>
+
+  <!-- MODAL RECUPERAR CONTRASEÑA -->
+  <div id="clientRecoverModal" class="hidden fixed inset-0 z-[110] bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-[#3E2723]">🔐 Recuperar Contraseña</h2>
+          <p class="text-[11px] text-[#6E5C56]">Cliente • Código de 6 dígitos por correo</p>
+        </div>
+        <button type="button" onclick="closeClientRecoverModal()" class="bg-[#3E2723] text-[#FFD54F] text-xs font-black px-3 py-1.5 rounded-xl">✕</button>
+      </div>
+      <div id="clientRecoverStep1" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Correo registrado *</label>
+          <input type="email" id="clientRecoverEmail" placeholder="correo@ejemplo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+        <button type="button" id="clientSendCodeBtn" onclick="sendClientResetCode()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl shadow-lg active:scale-95 transition">📩 Enviar número al correo</button>
+      </div>
+      <div id="clientRecoverStep2" class="hidden space-y-3">
+        <div class="bg-[#E8F5E9] border border-[#A5D6A7] text-[#1B5E20] rounded-xl px-3 py-2 text-xs font-bold">
+          ✅ Código enviado a <span id="clientRecoverEmailLabel" class="underline"></span>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Número que te llegó al correo *</label>
+          <input type="text" inputmode="numeric" maxlength="6" id="clientResetCodeInput" placeholder="Ej. 482910" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-base font-mono font-black tracking-widest text-center text-[#3E2723]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#4E342E] mb-1">Nueva contraseña *</label>
+          <input type="password" id="clientNewPassInput" placeholder="Escribe tu nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" />
+        </div>
+        <button type="button" onclick="confirmClientPasswordReset()" class="w-full bg-[#2E7D32] text-white font-black text-sm py-3 rounded-2xl shadow-lg active:scale-95 transition">✅ Guardar nueva contraseña</button>
+      </div>
+      <div id="clientRecoverMsg" class="hidden text-xs font-bold rounded-xl px-3 py-2 text-center"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CAMBIAR CONTRASEÑA (SESIÓN INICIADA) -->
+  <div id="clientChangePassModal" class="hidden fixed inset-0 z-[110] bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-[#3E2723]">🔑 Cambiar Contraseña</h2>
+          <p class="text-[11px] text-[#6E5C56]">Cliente</p>
+        </div>
+        <button type="button" onclick="closeClientChangePassModal()" class="bg-[#3E2723] text-[#FFD54F] text-xs font-black px-3 py-1.5 rounded-xl">✕</button>
+      </div>
+      <div class="space-y-2.5">
+        <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Contraseña actual *</label><input type="password" id="clientCurrentPassInput" placeholder="Tu contraseña actual" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+        <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Nueva contraseña *</label><input type="password" id="clientChangeNewPassInput" placeholder="Nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+        <div><label class="block text-xs font-bold text-[#4E342E] mb-1">Confirmar nueva contraseña *</label><input type="password" id="clientChangeConfirmPassInput" placeholder="Repite la nueva contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-white text-sm text-[#3E2723]" /></div>
+      </div>
+      <div id="clientChangePassMsg" class="hidden text-xs font-bold rounded-xl px-3 py-2 text-center"></div>
+      <button type="button" onclick="submitClientChangePassword()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl shadow-lg active:scale-95 transition">💾 Actualizar contraseña</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcojIC8ue3JgJ1diZD5VIIhVo5xLmuiTA",
+      authDomain: "hamburguesas-y-alitas-angies.firebaseapp.com",
+      databaseURL: "https://hamburguesas-y-alitas-angies-default-rtdb.firebaseio.com",
+      projectId: "hamburguesas-y-alitas-angies",
+      storageBucket: "hamburguesas-y-alitas-angies.firebasestorage.app",
+      messagingSenderId: "897218096689",
+      appId: "1:897218096689:web:d8378d59ffbfdbf7c2af10",
+      measurementId: "G-ZJ6DX7VBFG"
+    };
+    const DEFAULT_BIZ = { title: "Hamburguesas y Alitas Angies", address: "Calle Alameda 339, Col. El Calvario, Puerto Vallarta, Jalisco", hours: "5:30 PM - 10:30 PM", serviceArea: "Servicio en todo Puerto Vallarta", phone: "", clabe: "", deliveryFee: 40, storeLat: 20.656194, storeLng: -105.217556 };
+    const STORE_FIXED_COORDS = [20.656194, -105.217556];
+    const PV_BB_BOUNDS = { minLat: 20.50, maxLat: 20.88, minLng: -105.55, maxLng: -105.05 };
+    const PV_BB_VIEWBOX = "-105.55,20.88,-105.05,20.50";
+    const CANCEL_WINDOW_MS = 30000;
+
+    let db = null, useFirebase = false, bizConfig = { ...DEFAULT_BIZ }, menuItems = [];
+    let cart = JSON.parse(localStorage.getItem("angies_client_cart") || "[]");
+    let orderHistory = JSON.parse(localStorage.getItem("angies_client_history") || "[]");
+    let selectedCategory = "Todo", activeOrderId = localStorage.getItem("angies_active_order_id") || "";
+    let activeOrder = JSON.parse(localStorage.getItem("angies_active_order_data") || "null");
+    let orderUnsub = null, clientOrdersUnsub = null, clientHistoryFilter = "todos", cancelTimerInterval = null, selectedPaymentMethod = "Efectivo";
+    let currentClient = null;
+    try { currentClient = JSON.parse(localStorage.getItem("angies_client_session") || "null"); } catch(_) {}
+    let clientAuthMode = "login", clientAllOrders = [], clientActiveOrdersList = [], selectedTrackingOrderId = "", clientPendingReset = null;
+    const clientMaps = {};
+    let clientAudioCtx = null, arrivalAlertInterval = null, pendingSendTimeout = null, isDispatchingPendingOrder = false;
+    let clientGpsCoords = null, clientGpsWatchId = null, lastGeocodedCustomerCoords = null, FIXED_DELIVERY_FEE = 40;
+
+    function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+    function formatMoney(n) { return "$" + Number(n || 0).toFixed(2); }
+    function showToast(msg) { const el = document.getElementById("toast"); if (!el) return; el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3000); }
+    function isTransferOrder(order) {
+      if (!order) return false;
+      const pm = String(order.paymentMethod || order.metodoPago || order.customer?.payment || "").trim().toLowerCase();
+      return pm.includes("transfer");
+    }
+
+    const UNIDADES_ES = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte"];
+    const DECENAS_ES = ["", "", "veinti", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+    const CENTENAS_ES = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+    function numeroALetras(n) {
+      n = Math.floor(Number(n));
+      if (!Number.isFinite(n) || n <= 0) return "uno";
+      if (n <= 20) return UNIDADES_ES[n];
+      if (n < 30) return DECENAS_ES[2] + UNIDADES_ES[n - 20];
+      if (n < 100) { const d = Math.floor(n / 10), u = n % 10; return u === 0 ? DECENAS_ES[d] : DECENAS_ES[d] + " y " + UNIDADES_ES[u]; }
+      if (n === 100) return "cien";
+      if (n < 1000) { const c = Math.floor(n / 100), r = n % 100; return r === 0 ? CENTENAS_ES[c] : CENTENAS_ES[c] + " " + numeroALetras(r); }
+      return String(n);
+    }
+    function formatearPedidoEnLetra(folio) {
+      const s = String(folio || "").trim();
+      const m = s.match(/\d+/);
+      if (m) return "pedido número " + numeroALetras(parseInt(m[0], 10));
+      return s.toLowerCase().includes("pedido número") ? s.replace(/[#\.\-]/g, " ").replace(/\s+/g, " ").trim() : "pedido número uno";
+    }
+
+    function unlockClientAudio() {
+      try {
+        if (!clientAudioCtx) clientAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (clientAudioCtx.state === "suspended") clientAudioCtx.resume().catch(() => {});
+        if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      } catch (_) {}
+    }
+    document.addEventListener("pointerdown", unlockClientAudio, { once: true });
+
+    function speakClientVoice(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "es-MX"; u.rate = 1.0; u.pitch = 1.05; u.volume = 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        const es = voices.find(v => v.lang && v.lang.toLowerCase().includes("es-mx")) || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("es"));
+        if (es) u.voice = es;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+    function playClientChime() {
+      try {
+        unlockClientAudio();
+        if (!clientAudioCtx) return;
+        const ctx = clientAudioCtx;
+        [587.33, 783.99, 1046.5].forEach((f, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = "triangle"; osc.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.16);
+          g.gain.setValueAtTime(0.32, ctx.currentTime + idx * 0.16);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.16); osc.stop(ctx.currentTime + idx * 0.16 + 0.36);
+        });
+      } catch (_) {}
+    }
+
+    window.forceFocusInput = function(el) { if (el) { el.readOnly = false; el.disabled = false; setTimeout(() => el.focus(), 10); } };
+    function isInPVorBB(lat, lng) { return Number.isFinite(lat) && Number.isFinite(lng) && lat >= PV_BB_BOUNDS.minLat && lat <= PV_BB_BOUNDS.maxLat && lng >= PV_BB_BOUNDS.minLng && lng <= PV_BB_BOUNDS.maxLng; }
+    function calcEtaKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      const km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return { km: km.toFixed(1), kmNum: km, min: Math.max(1, Math.round((km / 25) * 60)) };
+    }
+    function makeEmojiIcon(emoji, bg, border) {
+      return L.divIcon({
+        className: 'custom-emoji-pin',
+        html: `<div style="width:36px;height:36px;border-radius:50%;background:${bg};border:3px solid ${border};display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 3px 8px rgba(0,0,0,0.35);">${emoji}</div>`,
+        iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -18]
+      });
+    }
+    function renderClientStoreOnlyMap(containerId, label, order = null) {
+      if (typeof L === "undefined") return;
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const storeIcon = makeEmojiIcon("🍔", "#FFC107", "#3E2723");
+      const driverIcon = makeEmojiIcon("🛵", "#1565C0", "#FFFFFF");
+      const custIcon = makeEmojiIcon("🏠", "#2E7D32", "#FFFFFF");
+      if (!clientMaps[containerId]) {
+        const map = L.map(containerId, { zoomControl: true }).setView(STORE_FIXED_COORDS, 15);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
+        const marker = L.marker(STORE_FIXED_COORDS, { icon: storeIcon }).addTo(map).bindPopup(label || "🍔 Restaurante");
+        clientMaps[containerId] = { map, marker, driverMarker: null, custMarker: null, routeLine: null, storeCustLine: null };
+      } else {
+        clientMaps[containerId].marker.setLatLng(STORE_FIXED_COORDS).setPopupContent(label || "🍔 Restaurante");
+      }
+      const st = clientMaps[containerId];
+      const pts = [STORE_FIXED_COORDS];
+      const dLat = Number(order?.driverLat ?? order?.driverLocation?.lat), dLng = Number(order?.driverLng ?? order?.driverLocation?.lng);
+      const hasD = Number.isFinite(dLat) && Number.isFinite(dLng) && dLat !== 0 && dLng !== 0;
+      const cLat = Number(order?.customerLocation?.lat), cLng = Number(order?.customerLocation?.lng);
+      const hasC = Number.isFinite(cLat) && Number.isFinite(cLng) && cLat !== 0 && cLng !== 0;
+      if (hasD) {
+        const dp = [dLat, dLng]; pts.push(dp);
+        if (!st.driverMarker) st.driverMarker = L.marker(dp, { icon: driverIcon }).addTo(st.map).bindPopup(`🛵 ${order.driverName || "Repartidor"} (en vivo)`);
+        else st.driverMarker.setLatLng(dp).setPopupContent(`🛵 ${order.driverName || "Repartidor"} (en vivo)`);
+      } else if (st.driverMarker) { st.map.removeLayer(st.driverMarker); st.driverMarker = null; }
+      if (hasC) {
+        const cp = [cLat, cLng]; pts.push(cp);
+        if (!st.custMarker) st.custMarker = L.marker(cp, { icon: custIcon }).addTo(st.map).bindPopup("🏠 Tu domicilio");
+        else st.custMarker.setLatLng(cp).setPopupContent("🏠 Tu domicilio");
+      } else if (st.custMarker) { st.map.removeLayer(st.custMarker); st.custMarker = null; }
+      if (st.routeLine) { st.map.removeLayer(st.routeLine); st.routeLine = null; }
+      if (st.storeCustLine) { st.map.removeLayer(st.storeCustLine); st.storeCustLine = null; }
+      if (hasC) st.storeCustLine = L.polyline([STORE_FIXED_COORDS, [cLat, cLng]], { color: "#6D4C41", weight: 4, opacity: 0.85, dashArray: "6, 8" }).addTo(st.map);
+      if (hasD && hasC) st.routeLine = L.polyline([[dLat, dLng], [cLat, cLng]], { color: "#D32F2F", weight: 5, opacity: 0.95 }).addTo(st.map);
+      else if (hasD) st.routeLine = L.polyline([STORE_FIXED_COORDS, [dLat, dLng]], { color: "#D32F2F", weight: 5, opacity: 0.95 }).addTo(st.map);
+      setTimeout(() => {
+        if (!st?.map) return;
+        st.map.invalidateSize();
+        if (pts.length >= 2) st.map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 17 });
+        else st.map.setView(STORE_FIXED_COORDS, 16);
+      }, 150);
+    }
+
+    function cleanupClientMaps() {
+      Object.keys(clientMaps).forEach(k => {
+        try { clientMaps[k]?.map?.remove(); } catch(_) {}
+        delete clientMaps[k];
+      });
+    }
+
+    function updateMultiTrackingBadges(count) {
+      ["trackingBadgeDesktop", "trackingBadgeMobile"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(count);
+        el.classList.toggle("hidden", count <= 0);
+      });
+    }
+
+    function updateTrackingActiveBadge() {
+      const count = clientActiveOrdersList.length > 0
+        ? clientActiveOrdersList.length
+        : ((activeOrder && !["Entregado", "Cancelado"].includes(activeOrder.estado || activeOrder.status || "")) ? 1 : 0);
+      updateMultiTrackingBadges(count);
+    }
+
+    function archiveHistoryOrder(order, forcedStatus = null) {
+      if (!order) return;
+      const finalStatus = forcedStatus || order.estado || order.status || "Entregado";
+      const idx = orderHistory.findIndex(o => o.id === order.id);
+      const entry = { ...order, estado: finalStatus, status: finalStatus, archivedAt: Date.now() };
+      if (idx >= 0) orderHistory[idx] = entry; else orderHistory.unshift(entry);
+      localStorage.setItem("angies_client_history", JSON.stringify(orderHistory));
+      renderClientHistory();
+    }
+
+    window.clearLocalClientHistory = function() {
+      if (!orderHistory.length) { showToast("No hay pedidos en el historial"); return; }
+      if (!confirm("¿Seguro que deseas borrar el historial de pedidos solo de esta pantalla? (No se borran de la base de datos).")) return;
+      orderHistory = [];
+      localStorage.removeItem("angies_client_history");
+      renderClientHistory();
+      showToast("🗑️ Historial local borrado (la base de datos no fue modificada)");
+    };
+
+    window.setClientHistoryFilter = function(f) {
+      clientHistoryFilter = f;
+      document.querySelectorAll(".ch-filter-btn").forEach(b => {
+        const act = b.dataset.hfilter === f;
+        b.className = act
+          ? "ch-filter-btn py-2 px-2.5 rounded-xl text-xs font-extrabold border-2 bg-[#3E2723] text-[#FFD54F] border-[#3E2723]"
+          : `ch-filter-btn py-2 px-2.5 rounded-xl text-xs font-extrabold border-2 bg-white ${b.dataset.hfilter==='entregados'?'text-[#2E7D32]':b.dataset.hfilter==='cancelados'?'text-red-700':'text-[#4E342E]'} border-[#DFD3C3]`;
+      });
+      renderClientHistory();
+    };
+
+    function renderClientHistory() {
+      const deliveredCount = orderHistory.filter(o => (o.estado || o.status) !== "Cancelado").length;
+      const cancelledCount = orderHistory.filter(o => (o.estado || o.status) === "Cancelado").length;
+      const totalCount = orderHistory.length;
+      ["historyBadgeDesktop", "historyBadgeMobile"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = totalCount; });
+      const lbl = document.getElementById("historyCountLabel"), list = document.getElementById("clientHistoryList"), clearBtn = document.getElementById("btnClearLocalHistory");
+      if (lbl) lbl.textContent = `${deliveredCount} entregados • ${cancelledCount} cancelados`;
+      if (clearBtn) clearBtn.classList.toggle("hidden", totalCount === 0);
+      if (!list) return;
+      const filtered = orderHistory.filter(o => {
+        const isC = (o.estado || o.status) === "Cancelado";
+        if (clientHistoryFilter === "entregados") return !isC;
+        if (clientHistoryFilter === "cancelados") return isC;
+        return true;
+      });
+      list.innerHTML = filtered.length ? filtered.map(o => {
+        const st = o.estado || o.status || "Entregado";
+        const isCancelled = st === "Cancelado";
+        return `<article class="bg-white rounded-2xl p-4 shadow-sm border ${isCancelled ? 'border-red-200' : 'border-[#EFE7DC]'}">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-black text-[#3E2723]">${formatearPedidoEnLetra(o.folio || 1)}</span>
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${isCancelled ? 'bg-red-100 text-red-700' : 'bg-[#E8F5E9] text-[#2E7D32]'}">${isCancelled ? 'Cancelado' : 'Entregado'}</span>
+          </div>
+          <div class="text-xs text-[#6E5C56]">📍 ${escapeHtml(o.customer?.address || "Puerto Vallarta, Jal.")}</div>
+          <div class="text-sm font-black ${isCancelled ? 'text-red-600 line-through' : 'text-[#2E7D32]'} mt-1">${formatMoney(o.total)}</div>
+        </article>`;
+      }).join("") : `<div class="bg-white rounded-2xl p-8 text-center text-xs text-[#6E5C56]">Sin pedidos en esta categoría.</div>`;
+    }
+
+    function calcDeliveryFeeInfo(subtotal) {
+      const cfgFee = Number(bizConfig?.deliveryFee);
+      const rawFee = Number.isFinite(cfgFee) && cfgFee >= 0 ? cfgFee : FIXED_DELIVERY_FEE;
+      const offerTxt = String(bizConfig.dailyOffer || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      let isFree = false;
+      const mentionsFreeDelivery = (offerTxt.includes("envio") || offerTxt.includes("domicilio") || offerTxt.includes("entrega")) && offerTxt.includes("gratis");
+      if (mentionsFreeDelivery) {
+        const minMatch = offerTxt.match(/(?:compra|consumo|pedido|minimo|mas\s+de|desde|apartir\s+de|a\s+partir\s+de)[^0-9]{0,20}\$?\s*(\d+(?:\.\d+)?)/) || offerTxt.match(/\$\s*(\d+(?:\.\d+)?)/);
+        isFree = minMatch ? subtotal >= parseFloat(minMatch[1]) : true;
+      }
+      return { rawFee, finalFee: isFree ? 0 : rawFee, isFree };
+    }
+
+    async function reverseGeocodeAddress(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=19&addressdetails=1&accept-language=es`, { headers: { "Accept": "application/json" } });
+        if (res.ok) {
+          const data = await res.json();
+          const a = data?.address || {};
+          const street = a.road || a.pedestrian || a.residential || a.footway || "";
+          const num = String(a.house_number || "").trim();
+          const col = a.neighbourhood || a.suburb || a.quarter || a.city_district || "";
+          const city = a.city || a.town || a.municipality || "Puerto Vallarta";
+          const parts = [num ? `${street ? street + " " : ""}#${num}`.trim() : street, col, city].filter(Boolean);
+          if (parts.length) return parts.join(", ");
+        }
+      } catch (_) {}
+      return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    }
+
+    window.activateClientGPS = function() {
+      const statusEl = document.getElementById("gpsClientStatus"), inp = document.getElementById("custAddress"), btn = document.getElementById("btnActivateGPS");
+      if (!navigator.geolocation) { showToast("⚠️ Tu navegador no soporta GPS"); return; }
+      if (btn) btn.textContent = "⏳ Activando GPS...";
+      let addressFilledOnce = false;
+      if (clientGpsWatchId !== null) { navigator.geolocation.clearWatch(clientGpsWatchId); clientGpsWatchId = null; }
+      clientGpsWatchId = navigator.geolocation.watchPosition(async (pos) => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        clientGpsCoords = { lat, lng, updatedAt: Date.now() };
+        if (btn) btn.textContent = "📡 GPS activo";
+        if (statusEl) {
+          statusEl.classList.remove("hidden");
+          statusEl.className = "text-[11px] font-bold text-[#2E7D32] bg-[#E8F5E9] border border-[#A5D6A7] rounded-lg px-2.5 py-1.5";
+          statusEl.textContent = `🟢 Ubicación GPS activa: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        }
+        if (!addressFilledOnce) {
+          addressFilledOnce = true;
+          const resolved = await reverseGeocodeAddress(lat, lng);
+          if (inp && resolved) { inp.value = resolved; inp.setAttribute("readonly", "readonly"); inp.disabled = true; }
+          showToast("📍 GPS activado");
+        }
+        updateCartUI();
+        renderClientStoreOnlyMap("checkoutStoreMap", `🍔 ${bizConfig.address}`, { customerLocation: clientGpsCoords });
+      }, () => showToast("⚠️ No se pudo obtener el GPS. Revisa los permisos."), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    };
+
+    async function geocodePVorBB(fullAddress) {
+      const raw = String(fullAddress || "").trim();
+      if (!raw) return { lat: 0, lng: 0, ok: false };
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=3&bounded=1&viewbox=${PV_BB_VIEWBOX}&q=${encodeURIComponent(raw + ", Puerto Vallarta, Jalisco, Mexico")}`;
+        const res = await fetch(url, { headers: { "Accept": "application/json" } });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) {
+            const hit = data.find(i => isInPVorBB(parseFloat(i.lat), parseFloat(i.lon))) || data[0];
+            const lat = parseFloat(hit.lat), lng = parseFloat(hit.lon);
+            if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng, ok: true };
+          }
+        }
+      } catch (_) {}
+      return { lat: 0, lng: 0, ok: false };
+    }
+
+    window.switchTab = function(tab) {
+      ["menu", "cart", "tracking", "history"].forEach(v => document.getElementById("view-" + v).classList.toggle("hidden", v !== tab));
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active ? "tab-btn flex-1 py-2 px-3 rounded-xl font-extrabold text-xs bg-[#3E2723] text-[#FFD54F] shadow relative" : "tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs text-[#4E342E] relative";
+      });
+      document.querySelectorAll(".mob-tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active ? "mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl bg-[#FFC107]/25 text-[#FFD54F] font-extrabold text-sm active:scale-95 transition relative" : "mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl text-[#EFEBE9] font-bold text-sm active:scale-95 transition relative";
+      });
+      updateCartUI();
+      updateTrackingActiveBadge();
+      if (tab === "cart") { applyPaymentMethodsVisibility(); renderClientStoreOnlyMap("checkoutStoreMap", `🍔 ${bizConfig.address}`, { customerLocation: clientGpsCoords || lastGeocodedCustomerCoords }); }
+      if (tab === "tracking") { renderTrackingUI(activeOrder); renderMultiOrderCards(); }
+      if (tab === "history") renderClientHistory();
+    };
+
+    function getItemOfferRaw(item) {
+      if (!item) return "";
+      for (const c of [item.precioOferta, item.offerPrice, item.oferta, item.offer, item.offerRaw]) {
+        if (c !== null && c !== undefined && String(c).trim() !== "") return String(c).trim();
+      }
+      return "";
+    }
+    function parseOfferBundle(offerRaw, unitPrice) {
+      const raw = String(offerRaw ?? "").trim();
+      if (!raw) return null;
+      const numMatch = raw.match(/^\$?\s*(\d+(?:\.\d+)?)$/);
+      if (numMatch) { const val = parseFloat(numMatch[1]); return (val > 0 && val < Number(unitPrice)) ? { mode: "unit", unitPrice: val, label: formatMoney(val) } : null; }
+      const norm = raw.toLowerCase().replace(/\$/g, "").replace(/\s+/g, "");
+      const bm = norm.match(/^(\d+)(?:x|por)(\d+(?:\.\d+)?)$/);
+      if (bm) return { mode: "bundle", bundleQty: parseInt(bm[1], 10), bundlePrice: parseFloat(bm[2]), label: `${bm[1]} x $${bm[2]}` };
+      return null;
+    }
+    function calcCartTotals(items) {
+      let regularSubtotal = 0, discountedSubtotal = 0;
+      const lineTotals = items.map(item => {
+        const liveMenu = menuItems.find(m => m.id === item.id);
+        const qty = Math.max(1, Number(item.qty || 1));
+        const unitPrice = Number((liveMenu?.price ?? item.price) || 0);
+        const isPromoLine = item.usePromo !== undefined ? Boolean(item.usePromo) : Boolean(getItemOfferRaw(item));
+        const offerRaw = isPromoLine ? (getItemOfferRaw(liveMenu) || getItemOfferRaw(item)) : "";
+        const regularLine = unitPrice * qty;
+        let lineTotal = regularLine;
+        const offer = isPromoLine ? parseOfferBundle(offerRaw, unitPrice) : null;
+        if (offer) lineTotal = offer.mode === "unit" ? offer.unitPrice * qty : offer.bundlePrice * qty;
+        const saved = Math.max(0, regularLine - lineTotal);
+        regularSubtotal += regularLine; discountedSubtotal += lineTotal;
+        return { ...item, qty, unitPrice, offerRaw, regularLine, lineTotal, saved, offer };
+      });
+      return { lineTotals, regularSubtotal, subtotal: discountedSubtotal, savings: Math.max(0, regularSubtotal - discountedSubtotal) };
+    }
+
+    function updateCartUI() {
+      const calc = calcCartTotals(cart);
+      const count = cart.reduce((a, i) => a + i.qty, 0);
+      const feeInfo = calcDeliveryFeeInfo(calc.subtotal);
+      const total = calc.subtotal + feeInfo.finalFee;
+      document.getElementById("cartBadgeDesktop").textContent = count;
+      document.getElementById("cartBadgeMobile").textContent = count;
+      document.getElementById("summarySubtotal").textContent = formatMoney(calc.subtotal);
+      const savRow = document.getElementById("summarySavingsRow"), savEl = document.getElementById("summarySavings");
+      if (savRow && savEl) {
+        if (calc.savings > 0) { savRow.classList.remove("hidden"); savRow.classList.add("flex"); savEl.textContent = `-${formatMoney(calc.savings)}`; }
+        else { savRow.classList.add("hidden"); savRow.classList.remove("flex"); }
+      }
+      document.getElementById("summaryDeliveryLabel").textContent = feeInfo.isFree ? "🛵 Envío GRATIS (Oferta)" : "🛵 Cobro por envío (fijo)";
+      document.getElementById("summaryDeliveryFee").innerHTML = feeInfo.isFree ? `<span class="text-xs text-gray-400 line-through mr-1">${formatMoney(feeInfo.rawFee)}</span><span class="text-[#2E7D32] font-black">GRATIS</span>` : formatMoney(feeInfo.finalFee);
+      const totRegEl = document.getElementById("summaryTotalRegular");
+      if (totRegEl) {
+        if (calc.savings > 0 || feeInfo.isFree) { totRegEl.textContent = formatMoney(calc.regularSubtotal + feeInfo.rawFee); totRegEl.classList.remove("hidden"); }
+        else totRegEl.classList.add("hidden");
+      }
+      document.getElementById("summaryTotal").textContent = formatMoney(total);
+      document.getElementById("cartEmptyState").classList.toggle("hidden", count > 0);
+      document.getElementById("cartContent").classList.toggle("hidden", count === 0);
+      document.getElementById("cartItemsList").innerHTML = calc.lineTotals.map((i, idx) => `
+        <div class="py-2.5 flex justify-between items-center text-sm gap-2">
+          <div>
+            ${i.offer ? `<strong class="text-red-700">${i.qty} promo</strong> ${escapeHtml(i.name)} <span class="ml-1 bg-red-100 text-red-700 text-[10px] font-black px-2 py-0.5 rounded-full">🔥 ${escapeHtml(i.offer.label)}</span>` : `<strong>${i.qty}x</strong> ${escapeHtml(i.name)}`}
+            ${i.notes ? `<div class="text-[11px] font-semibold text-[#6D4C41] mt-0.5">📝 ${escapeHtml(i.notes)}</div>` : ""}
+          </div>
+          <div class="flex items-center gap-2 font-bold shrink-0">
+            <div class="${i.offer ? 'text-red-700 font-black' : ''}">${formatMoney(i.lineTotal)}</div>
+            <button onclick="cart.splice(${idx},1);localStorage.setItem('angies_client_cart',JSON.stringify(cart));updateCartUI();" class="text-red-600 font-black px-1">✕</button>
+          </div>
+        </div>`).join("");
+    }
+
+    window.addQuickItem = function(id, usePromo = false) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      const noteEl = document.getElementById("menuNote_" + id);
+      const noteVal = noteEl ? String(noteEl.value || "").trim() : "";
+      const rawItemOffer = getItemOfferRaw(item);
+      const appliedAsPromo = Boolean(usePromo && rawItemOffer);
+      const offerRaw = appliedAsPromo ? rawItemOffer : "";
+      const existing = cart.find(c => c.id === item.id && Boolean(c.usePromo) === appliedAsPromo && String(c.offerRaw || "") === offerRaw && String(c.notes || "").trim() === noteVal);
+      if (existing) existing.qty += 1;
+      else cart.push({ id: item.id, name: item.name, price: Number(item.price || 0), usePromo: appliedAsPromo, offerRaw, notes: noteVal, qty: 1 });
+      if (noteEl) noteEl.value = "";
+      localStorage.setItem("angies_client_cart", JSON.stringify(cart));
+      updateCartUI();
+      showToast(appliedAsPromo ? `🔥 Promo de ${item.name} agregada` : `✅ ${item.name} agregado`);
+    };
+
+    window.selectPaymentMethod = function(method) {
+      const pm = bizConfig.paymentMethods || {};
+      let allowCash = _isPayEnabled(pm.cash);
+      const allowTransfer = _isPayEnabled(pm.transfer);
+      const allowCard = _isPayEnabled(pm.card);
+      if (!allowCash && !allowTransfer && !allowCard) allowCash = true;
+
+      if (method === "Transferencia" && allowTransfer) selectedPaymentMethod = "Transferencia";
+      else if (String(method).toLowerCase().includes("tarjeta") && allowCard) selectedPaymentMethod = "Tarjeta (Débito/Crédito)";
+      else if (allowCash) selectedPaymentMethod = "Efectivo";
+      else if (allowTransfer) selectedPaymentMethod = "Transferencia";
+      else selectedPaymentMethod = "Tarjeta (Débito/Crédito)";
+
+      const baseInactive = "flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#D8CBBF] bg-[#FAF6F0] text-[#4E342E] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition";
+      const btnCash = document.getElementById("btnPayCash");
+      const btnTr = document.getElementById("btnPayTransfer");
+      const btnCard = document.getElementById("btnPayCard");
+
+      if (btnCash) {
+        btnCash.className = (selectedPaymentMethod === "Efectivo" ? "flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#2E7D32] bg-[#E8F5E9] text-[#1B5E20] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition" : baseInactive) + (!allowCash ? " hidden" : "");
+      }
+      if (btnTr) {
+        btnTr.className = (selectedPaymentMethod === "Transferencia" ? "flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#1565C0] bg-[#E3F2FD] text-[#0D47A1] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition" : baseInactive) + (!allowTransfer ? " hidden" : "");
+      }
+      if (btnCard) {
+        btnCard.className = (selectedPaymentMethod.includes("Tarjeta") ? "flex items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border-2 border-[#7B1FA2] bg-[#F3E5F5] text-[#4A148C] font-extrabold text-xs sm:text-sm shadow-sm active:scale-95 transition" : baseInactive) + (!allowCard ? " hidden" : "");
+      }
+      const trBox = document.getElementById("transferClabeBox");
+      const cardBox = document.getElementById("cardTerminalBox");
+      if (trBox) trBox.classList.toggle("hidden", !allowTransfer || selectedPaymentMethod !== "Transferencia");
+      if (cardBox) cardBox.classList.toggle("hidden", !allowCard || !selectedPaymentMethod.includes("Tarjeta"));
+      updateClabeDisplay();
+    };
+
+    function _isPayEnabled(val) {
+      if (val === false || val === "false" || val === 0 || val === "0") return false;
+      return true;
+    }
+    function applyPaymentMethodsVisibility() {
+      const pm = bizConfig.paymentMethods || {};
+      let allowCash = _isPayEnabled(pm.cash);
+      const allowTransfer = _isPayEnabled(pm.transfer);
+      const allowCard = _isPayEnabled(pm.card);
+      if (!allowCash && !allowTransfer && !allowCard) allowCash = true;
+      const btnCash = document.getElementById("btnPayCash");
+      const btnTr = document.getElementById("btnPayTransfer");
+      const btnCard = document.getElementById("btnPayCard");
+      const cardBox = document.getElementById("cardTerminalBox");
+      const trBox = document.getElementById("transferClabeBox");
+      if (btnCash) btnCash.classList.toggle("hidden", !allowCash);
+      if (btnTr) btnTr.classList.toggle("hidden", !allowTransfer);
+      if (btnCard) btnCard.classList.toggle("hidden", !allowCard);
+      if (!allowCard && cardBox) cardBox.classList.add("hidden");
+      if (!allowTransfer && trBox) trBox.classList.add("hidden");
+      if ((selectedPaymentMethod === "Efectivo" && !allowCash) ||
+          (selectedPaymentMethod === "Transferencia" && !allowTransfer) ||
+          (selectedPaymentMethod.includes("Tarjeta") && !allowCard)) {
+        window.selectPaymentMethod(allowCash ? "Efectivo" : (allowTransfer ? "Transferencia" : "Tarjeta (Débito/Crédito)"));
+      } else {
+        if (cardBox) cardBox.classList.toggle("hidden", !allowCard || !selectedPaymentMethod.includes("Tarjeta"));
+        if (trBox) trBox.classList.toggle("hidden", !allowTransfer || selectedPaymentMethod !== "Transferencia");
+      }
+    }
+
+    function updateClabeDisplay() {
+      const text = String(bizConfig.clabe || "").trim() || "No configurada (contacta al restaurante)";
+      ["displayClabeNumber", "arrivalClabeNumber", "trackClabeNumber"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = text; });
+    }
+
+    window.copyClabeNumber = async function() {
+      const clabe = String(bizConfig.clabe || "").trim();
+      if (!clabe) { showToast("⚠️ No hay cuenta CLABE configurada"); return; }
+      try { await navigator.clipboard.writeText(clabe); showToast("📋 Cuenta CLABE copiada"); }
+      catch (_) { showToast("📋 Copia manual: " + clabe); }
+    };
+
+    function renderMenu() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase();
+      const cats = ["Todo", ...new Set(menuItems.map(i => i.category).filter(Boolean))];
+      document.getElementById("categoryTabs").innerHTML = cats.map(c => `<button onclick="selectedCategory='${escapeHtml(c)}';renderMenu();" class="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border ${selectedCategory===c?'bg-[#3E2723] text-[#FFD54F] border-[#3E2723] shadow-sm':'bg-white text-[#4E342E] border-[#DFD3C3]'}">${escapeHtml(c)}</button>`).join("");
+      const filtered = menuItems.filter(i => (selectedCategory === "Todo" || i.category === selectedCategory) && (!q || String(i.name || "").toLowerCase().includes(q)));
+      document.getElementById("menuGrid").innerHTML = filtered.map(i => {
+        const _poStr = i.precioOferta !== null && i.precioOferta !== undefined ? String(i.precioOferta).trim() : "";
+        const _poNum = Number(_poStr);
+        const _isNumOffer = _poStr !== "" && !isNaN(_poNum) && _poNum > 0 && _poNum < Number(i.price);
+        const hasOffer = _isNumOffer || (_poStr !== "" && isNaN(_poNum));
+        return `<article class="${hasOffer ? 'offer-card-red' : ''} bg-white rounded-3xl overflow-hidden shadow-md border-2 ${hasOffer ? 'border-red-600' : 'border-[#EFE7DC] hover:border-[#FFC107]'} transition flex flex-col justify-between relative">
+          <div>
+            ${i.imagen ? `<div class="relative w-full h-48 sm:h-56 bg-[#FAF6F0] overflow-hidden flex items-center justify-center p-1"><img src="${escapeHtml(i.imagen)}" loading="lazy" class="w-full h-full object-contain object-center" />${hasOffer ? `<span class="offer-badge-red absolute top-2.5 left-2.5 bg-red-600 text-white text-xs font-black px-3.5 py-1.5 rounded-full shadow-xl border-2 border-white uppercase">🔥 ¡OFERTA!</span>` : ""}</div>` : ""}
+            <div class="p-3.5 pb-2 flex-1">
+              <h3 class="font-black ${hasOffer ? 'text-red-700' : 'text-[#3E2723]'} text-base leading-snug">${escapeHtml(i.name)}</h3>
+              <p class="text-xs sm:text-sm text-[#5D4037] mt-1 leading-relaxed whitespace-pre-line break-words">${escapeHtml(i.desc || "")}</p>
+              <input type="text" id="menuNote_${escapeHtml(i.id)}" onclick="event.stopPropagation();forceFocusInput(this)" placeholder="📝 Nota (ej. sin cebolla, salsa aparte...)" class="mt-2.5 w-full px-3 py-1.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-xs text-[#3E2723]" />
+            </div>
+          </div>
+          <div class="px-3.5 pb-3.5 pt-2.5 mt-2 border-t border-dashed ${hasOffer ? 'border-red-200 bg-red-50/70 space-y-2' : 'border-[#E8DFD5] flex items-center justify-between gap-2'}">
+            ${hasOffer ? `
+              <div class="flex items-center justify-between leading-none">
+                <div class="flex flex-col"><span class="text-[10px] font-extrabold text-red-700 uppercase">Promo</span><span class="text-red-600 font-black text-xl">${_isNumOffer ? formatMoney(_poNum) : escapeHtml(_poStr)}</span></div>
+                <div class="flex flex-col text-right"><span class="text-[10px] font-bold text-[#5D4037] uppercase">1 pieza normal</span><span class="text-[#2E7D32] font-black text-lg">${formatMoney(i.price)}</span></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="addQuickItem('${escapeHtml(i.id)}', true)" class="bg-gradient-to-r from-red-600 to-red-700 text-white font-black text-xs py-2.5 px-2 rounded-2xl shadow-md">🔥 Agregar promo</button>
+                <button onclick="addQuickItem('${escapeHtml(i.id)}', false)" class="bg-gradient-to-r from-[#FFC107] to-[#FFB300] text-[#3E2723] font-black text-xs py-2.5 px-2 rounded-2xl shadow-md">+ 1 pieza normal</button>
+              </div>
+            ` : `
+              <span class="text-[#2E7D32] font-black text-2xl">${formatMoney(i.price)}</span>
+              <button onclick="addQuickItem('${escapeHtml(i.id)}', false)" class="bg-gradient-to-r from-[#FFC107] to-[#FFB300] text-[#3E2723] font-black text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-md">+ Agregar</button>
+            `}
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    async function dispatchPendingOrderNow(pendingObj) {
+      if (isDispatchingPendingOrder || !pendingObj || !useFirebase || !db) return;
+      isDispatchingPendingOrder = true;
+      try {
+        if (pendingSendTimeout) { clearTimeout(pendingSendTimeout); pendingSendTimeout = null; }
+        const toSend = { ...pendingObj };
+        delete toSend.id; delete toSend.isPendingSend;
+        toSend.estado = "En preparación"; toSend.status = "En preparación";
+        toSend.acceptedByRestaurant = true; toSend.restaurantAccepted = true;
+        toSend.autoAcceptedAt = Date.now(); toSend.sentToRestaurantAt = Date.now();
+        const refDoc = await db.collection("pedidos").add(toSend);
+        activeOrderId = refDoc.id;
+        activeOrder = { id: refDoc.id, ...toSend };
+        localStorage.setItem("angies_active_order_id", activeOrderId);
+        localStorage.setItem("angies_active_order_data", JSON.stringify(activeOrder));
+        subscribeActiveOrder(activeOrderId);
+        renderTrackingUI(activeOrder);
+        showToast(`✅ ¡${toSend.folio} enviado al restaurante!`);
+      } catch (err) {
+        showToast("⚠️ Error al enviar el pedido.");
+      } finally {
+        isDispatchingPendingOrder = false;
+      }
+    }
+
+    function scheduleDelayedOrderSend(pendingObj) {
+      if (pendingSendTimeout) { clearTimeout(pendingSendTimeout); pendingSendTimeout = null; }
+      const remMs = (Number(pendingObj.timestamp) + CANCEL_WINDOW_MS) - Date.now();
+      if (remMs <= 0) dispatchPendingOrderNow(pendingObj);
+      else pendingSendTimeout = setTimeout(() => { if (activeOrder && activeOrder.isPendingSend && activeOrder.id === pendingObj.id) dispatchPendingOrderNow(activeOrder); }, remMs);
+    }
+
+    window.placeOrder = async function() {
+      unlockClientAudio();
+      if (!currentClient) { document.getElementById("clientAuthModal")?.classList.remove("hidden"); showToast("⚠️ Inicia sesión para hacer tu pedido"); return; }
+      if (clientActiveOrdersList.length >= 2) { showToast("⚠️ Ya tienes 2 pedidos activos. Espera a que se entregue uno."); return; }
+      if (!cart.length || !useFirebase || !db) return;
+      const name = (document.getElementById("custName").value || currentClient.name || "").trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+      const reference = document.getElementById("custRef").value.trim();
+      if (!name || !phone || !address) { showToast("⚠️ Completa nombre, teléfono y dirección"); return; }
+      const geo = clientGpsCoords ? { lat: clientGpsCoords.lat, lng: clientGpsCoords.lng, ok: true } : await geocodePVorBB(address);
+      if (geo.ok) lastGeocodedCustomerCoords = { lat: geo.lat, lng: geo.lng };
+      let nextNum = 1;
+      try {
+        const counterRef = db.collection("config").doc("folios");
+        nextNum = await db.runTransaction(async (tx) => {
+          const docSnap = await tx.get(counterRef);
+          const current = docSnap.exists ? (Number(docSnap.data().lastFolio) || 0) : 0;
+          const next = current + 1;
+          tx.set(counterRef, { lastFolio: next, updatedAt: Date.now() }, { merge: true });
+          return next;
+        });
+      } catch (err) {
+        nextNum = Number(localStorage.getItem("angies_order_seq") || "1");
+        localStorage.setItem("angies_order_seq", String(nextNum + 1));
+      }
+      const folio = "pedido número " + numeroALetras(nextNum);
+      try {
+        await db.collection("historial_folios").doc(String(nextNum)).set({
+          folioNum: nextNum,
+          folio,
+          clientUsername: currentClient.username,
+          clientName: currentClient.name,
+          createdAt: Date.now()
+        }, { merge: true });
+      } catch (_) {}
+      const calc = calcCartTotals(cart);
+      const feeInfo = calcDeliveryFeeInfo(calc.subtotal);
+      const orderData = {
+        folio, folioNum: nextNum, estado: "Recibido", status: "Recibido", timestamp: Date.now(),
+        createdAt: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+        items: calc.lineTotals.map(i => ({ id: i.id, name: i.name, price: i.unitPrice, lineTotal: i.lineTotal, saved: i.saved, offerRaw: i.offerRaw || "", notes: (i.notes || "").trim(), qty: i.qty })),
+        subtotal: calc.subtotal, savings: calc.savings, deliveryFee: feeInfo.finalFee, deliveryRawFee: feeInfo.rawFee, freeDelivery: feeInfo.isFree,
+        total: calc.subtotal + feeInfo.finalFee, paymentMethod: selectedPaymentMethod, metodoPago: selectedPaymentMethod,
+        clientUsername: currentClient.username, clientName: currentClient.name,
+        customer: { name, phone, address, reference, payment: selectedPaymentMethod },
+        customerLocation: geo.ok ? { lat: geo.lat, lng: geo.lng, updatedAt: Date.now() } : null
+      };
+      const tempId = "pending_" + Date.now();
+      const pendingOrder = { ...orderData, id: tempId, isPendingSend: true };
+      activeOrderId = tempId; activeOrder = pendingOrder;
+      localStorage.setItem("angies_active_order_id", activeOrderId);
+      localStorage.setItem("angies_active_order_data", JSON.stringify(activeOrder));
+      cart = []; localStorage.setItem("angies_client_cart", "[]");
+      updateCartUI(); updateTrackingActiveBadge(); switchTab("tracking");
+      showToast(`⏳ ${folio} en espera (30s para cancelar).`);
+      playClientChime(); speakClientVoice("Tu pedido se enviará en treinta segundos.");
+      scheduleDelayedOrderSend(pendingOrder);
+    };
+
+    function stopArrivalAlert() {
+      document.getElementById("driverArrivedModal")?.classList.add("hidden");
+      if (arrivalAlertInterval) { clearInterval(arrivalAlertInterval); arrivalAlertInterval = null; }
+      if ("vibrate" in navigator) navigator.vibrate(0);
+    }
+    function startArrivalAlert(order) {
+      document.getElementById("driverArrivedModal")?.classList.remove("hidden");
+      const transfer = isTransferOrder(order);
+      document.getElementById("arrivalClabeBox")?.classList.toggle("hidden", !transfer);
+      if (transfer) { updateClabeDisplay(); const t = document.getElementById("arrivalClabeTotal"); if (t) t.textContent = `Total a transferir: ${formatMoney(order?.total)}`; }
+      document.getElementById("driverArrivedText").textContent = `${order?.driverName || "Tu repartidor"} está afuera con tu ${formatearPedidoEnLetra(order?.folio || 1)}.`;
+      const buzz = () => { if ("vibrate" in navigator) navigator.vibrate([600, 200, 600]); playClientChime(); speakClientVoice("¡Tu repartidor ya llegó!"); };
+      if (!arrivalAlertInterval) { buzz(); arrivalAlertInterval = setInterval(buzz, 4200); }
+    }
+    window.confirmDriverArrival = async function() {
+      stopArrivalAlert();
+      if (activeOrderId && !String(activeOrderId).startsWith("pending_") && useFirebase && db) {
+        try { await db.collection("pedidos").doc(activeOrderId).update({ clienteEnterado: true }); } catch (_) {}
+      }
+    };
+
+    function stopCancelTimer() { if (cancelTimerInterval) { clearInterval(cancelTimerInterval); cancelTimerInterval = null; } }
+    function syncCancelControls(order) {
+      const box = document.getElementById("cancelOrderBox"), btn = document.getElementById("btnCancelClientOrder"), badge = document.getElementById("cancelCountdownBadge");
+      if (!order || !box || !btn) return;
+      const stVal = order.estado || order.status || "Recibido";
+      const isFinal = stVal === "Cancelado" || stVal === "Entregado";
+      box.classList.toggle("hidden", isFinal);
+      if (isFinal) { stopCancelTimer(); return; }
+      const secs = Math.max(0, Math.ceil(((Number(order.timestamp || 0) + CANCEL_WINDOW_MS) - Date.now()) / 1000));
+      const locked = String(stVal).toLowerCase().includes("camino") || String(stVal).toLowerCase().includes("llego") || secs <= 0;
+      if (badge) badge.textContent = locked ? "0s" : `${secs}s`;
+      btn.disabled = locked;
+      btn.textContent = locked ? "Si requieres cancelar, contactar al restaurante" : `❌ Cancelar pedido (${secs}s)`;
+      btn.className = locked ? "w-full bg-gray-300 text-gray-600 font-extrabold text-xs sm:text-sm py-3 px-4 rounded-xl cursor-not-allowed" : "w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm py-3 px-4 rounded-xl shadow active:scale-95 transition";
+      if (locked) stopCancelTimer();
+    }
+    function startCancelTimer(order) {
+      stopCancelTimer(); syncCancelControls(order);
+      cancelTimerInterval = setInterval(() => { if (!activeOrder) { stopCancelTimer(); return; } syncCancelControls(activeOrder); }, 500);
+    }
+
+    window.cancelClientOrder = async function() {
+      if (!activeOrderId) return;
+      if (activeOrder?.isPendingSend) {
+        if (pendingSendTimeout) { clearTimeout(pendingSendTimeout); pendingSendTimeout = null; }
+        stopCancelTimer(); stopArrivalAlert();
+        archiveHistoryOrder(activeOrder, "Cancelado");
+        activeOrder = null; activeOrderId = "";
+        localStorage.removeItem("angies_active_order_id"); localStorage.removeItem("angies_active_order_data");
+        updateTrackingActiveBadge(); renderTrackingUI(null); switchTab("history");
+        showToast("❌ Pedido cancelado antes de enviarse");
+        return;
+      }
+      if (!useFirebase || !db) return;
+      await db.collection("pedidos").doc(activeOrderId).update({ estado: "Cancelado", status: "Cancelado", cancelledByClient: true, cancelledBy: "Cliente", driverCancelAck: false, cancelledAt: Date.now() });
+      stopCancelTimer(); stopArrivalAlert();
+      if (activeOrder) archiveHistoryOrder(activeOrder, "Cancelado");
+      activeOrder = null; activeOrderId = "";
+      localStorage.removeItem("angies_active_order_id"); localStorage.removeItem("angies_active_order_data");
+      updateTrackingActiveBadge(); renderTrackingUI(null); switchTab("history");
+      showToast("❌ Pedido cancelado");
+    };
+
+    function updateClientTimeline(order) {
+      if (!order) return;
+      const stLow = String(order.estado || order.status || "Recibido").toLowerCase();
+      const isDelivered = stLow.includes("entreg"), isOnTheWay = order.tripStarted === true || stLow.includes("camino") || stLow.includes("llego"), isAtStore = order.driverArrivedAtStore === true || stLow.includes("tienda");
+      const d1 = document.getElementById("tlDot1"), d2 = document.getElementById("tlDot2"), d3 = document.getElementById("tlDot3"), t2 = document.getElementById("tlText2"), bar = document.getElementById("timelineProgressBar"), lbl = document.getElementById("timelineCurrentLabel");
+      d1.className = "w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow " + (isAtStore || isOnTheWay || isDelivered ? "bg-[#2E7D32] text-white" : "bg-[#FFC107] text-[#3E2723]");
+      if (isOnTheWay || isDelivered) { t2.textContent = "Pedido en camino"; d2.textContent = "🛵"; d2.className = "w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow " + (isDelivered ? "bg-[#2E7D32] text-white" : "bg-[#1565C0] text-white"); }
+      else { t2.textContent = "Repartidor llegó a tienda"; d2.textContent = "🏪"; d2.className = "w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow " + (isAtStore ? "bg-[#FF9800] text-white" : "bg-[#DFD3C3] text-[#6E5C56]"); }
+      d3.className = "w-8 h-8 rounded-full flex items-center justify-center text-sm font-black border-2 border-white shadow " + (isDelivered ? "bg-[#2E7D32] text-white" : "bg-[#DFD3C3] text-[#6E5C56]");
+      bar.style.width = isDelivered ? "100%" : (isOnTheWay ? "65%" : (isAtStore ? "50%" : "10%"));
+      lbl.textContent = isDelivered ? "✅ Pedido entregado" : (isOnTheWay ? "🛵 Pedido en camino" : (isAtStore ? "🏪 Repartidor llegó a tienda" : "👨‍🍳 Pedido en preparación"));
+    }
+
+    function renderTrackingUI(order) {
+      updateTrackingActiveBadge();
+      const hasOrder = !!order;
+      document.getElementById("trackingEmpty").classList.toggle("hidden", hasOrder);
+      document.getElementById("trackingActive").classList.toggle("hidden", !hasOrder);
+      if (!hasOrder) { stopCancelTimer(); return; }
+      const sAddr = bizConfig.address || DEFAULT_BIZ.address;
+      const cAddr = (order.customer?.address || "").trim();
+      const stVal = order.estado || order.status || "Recibido";
+      startCancelTimer(order); updateClientTimeline(order);
+      document.getElementById("trackFolio").textContent = formatearPedidoEnLetra(order.folio || 1);
+      document.getElementById("trackStatusPill").textContent = stVal;
+      document.getElementById("trackCustomerInfo").innerHTML = `<strong>${escapeHtml(order.customer?.name || "")}</strong> • 📍 ${escapeHtml(cAddr || "Puerto Vallarta, Jalisco")}`;
+      document.getElementById("trackStoreAddress").textContent = sAddr;
+      document.getElementById("trackCustAddress").textContent = cAddr || "Puerto Vallarta, Jalisco";
+      const dLat = Number(order.driverLat ?? order.driverLocation?.lat), dLng = Number(order.driverLng ?? order.driverLocation?.lng);
+      const hasD = Number.isFinite(dLat) && Number.isFinite(dLng) && dLat !== 0 && dLng !== 0;
+      const cLat = Number(order.customerLocation?.lat), cLng = Number(order.customerLocation?.lng);
+      const hasC = Number.isFinite(cLat) && Number.isFinite(cLng) && cLat !== 0 && cLng !== 0;
+      const driverInfoEl = document.getElementById("trackDriverInfo"), etaBadge = document.getElementById("trackEtaBadge"), statusBtn = document.getElementById("trackDriverStatusBtn");
+      const assigned = Boolean(order.driverName || order.driverId || hasD);
+      if (statusBtn) {
+        statusBtn.textContent = assigned ? "✅ Asignado" : "⏳ Por asignar";
+        statusBtn.className = assigned ? "shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black bg-[#2E7D32] text-white shadow" : "shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black bg-[#ECEFF1] text-[#546E7A] border border-[#CFD8DC]";
+      }
+      driverInfoEl.textContent = hasD ? `🟢 ${order.driverName || "Repartidor"} — En vivo` : (order.driverName ? `${order.driverName} (esperando GPS...)` : "Por asignar");
+      if (hasD && hasC) { const e = calcEtaKm(dLat, dLng, cLat, cLng); etaBadge.textContent = `⏱️ ~${e.min} min (${e.km} km)`; }
+      else if (hasC) { const e = calcEtaKm(STORE_FIXED_COORDS[0], STORE_FIXED_COORDS[1], cLat, cLng); etaBadge.textContent = `⏱️ ~${e.min} min`; }
+      else etaBadge.textContent = "⏱️ En espera";
+      const showClabe = isTransferOrder(order) && (String(stVal).toLowerCase().includes("llego") || order.driverArrived === true);
+      document.getElementById("trackTransferClabeBox")?.classList.toggle("hidden", !showClabe);
+      if (showClabe) { updateClabeDisplay(); const ct = document.getElementById("trackClabeTotal"); if (ct) ct.textContent = `Total a transferir: ${formatMoney(order.total)}`; }
+      renderClientStoreOnlyMap("trackStoreMap", `🍔 ${sAddr}`, order);
+    }
+
+    function subscribeActiveOrder(orderId) {
+      if (orderUnsub) { try { orderUnsub(); } catch(_) {} orderUnsub = null; }
+      if (!orderId || String(orderId).startsWith("pending_") || !useFirebase || !db) return;
+      orderUnsub = db.collection("pedidos").doc(orderId).onSnapshot(doc => {
+        if (!doc.exists) return;
+        const latest = { id: doc.id, ...doc.data() };
+        if (currentClient && latest.clientUsername && String(latest.clientUsername) !== String(currentClient.username)) return;
+        const st = latest.estado || latest.status || "Recibido";
+        if (st === "Entregado" || st === "Cancelado") {
+          stopCancelTimer(); stopArrivalAlert(); archiveHistoryOrder(latest, st);
+          activeOrder = null; activeOrderId = "";
+          localStorage.removeItem("angies_active_order_id"); localStorage.removeItem("angies_active_order_data");
+          updateTrackingActiveBadge(); renderTrackingUI(null); switchTab("history");
+        } else {
+          activeOrder = latest;
+          localStorage.setItem("angies_active_order_data", JSON.stringify(activeOrder));
+          renderTrackingUI(activeOrder);
+          if ((st === "Llego" || latest.driverArrived === true) && latest.clienteEnterado !== true) startArrivalAlert(latest);
+          else stopArrivalAlert();
+        }
+      });
+    }
+
+    function clearClientSessionOrdersState() {
+      clientAllOrders = []; clientActiveOrdersList = []; selectedTrackingOrderId = "";
+      activeOrder = null; activeOrderId = ""; orderHistory = [];
+      if (orderUnsub) { try { orderUnsub(); } catch(_) {} orderUnsub = null; }
+      if (clientOrdersUnsub) { try { clientOrdersUnsub(); } catch(_) {} clientOrdersUnsub = null; }
+      cleanupClientMaps();
+      localStorage.removeItem("angies_active_order_id"); localStorage.removeItem("angies_active_order_data"); localStorage.removeItem("angies_client_history");
+      updateMultiTrackingBadges(0); renderMultiOrderCards(); renderTrackingUI(null); renderClientHistory();
+    }
+
+    function renderMultiOrderCards() {
+      const box = document.getElementById("multiOrdersListBox"), countEl = document.getElementById("multiOrdersCount"), cardsEl = document.getElementById("multiOrdersCards");
+      if (!box || !cardsEl) return;
+      if (countEl) countEl.textContent = String(clientActiveOrdersList.length);
+      updateTrackingActiveBadge();
+      if (!clientActiveOrdersList.length) { box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      cardsEl.innerHTML = clientActiveOrdersList.map(o => {
+        const isSel = o.id === selectedTrackingOrderId;
+        const dLabel = o.driverName ? `🛵 ${escapeHtml(o.driverName)}` : "⏳ Repartidor por asignar";
+        return `
+        <div class="bg-[#FAF6F0] border-2 ${isSel ? 'border-[#3E2723] bg-[#FFF8E1]' : 'border-[#DFD3C3]'} rounded-2xl p-2.5 shadow-sm flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-black text-xs text-[#3E2723] truncate">${formatearPedidoEnLetra(o.folioNum || o.folio || 1)}</div>
+            <div class="text-[10px] font-bold text-[#6E5C56] truncate">${escapeHtml(o.estado || o.status || "Recibido")} • ${formatMoney(o.total)}</div>
+            <div class="text-[10px] font-extrabold ${o.driverName ? 'text-[#1565C0]' : 'text-[#8D6E63]'} truncate">${dLabel}</div>
+          </div>
+          <button type="button" onclick="selectClientOrderToView('${escapeHtml(o.id)}')" class="bg-[#3E2723] text-[#FFD54F] text-[11px] font-black px-3 py-1.5 rounded-xl shadow shrink-0 active:scale-95 transition">👁️ ${isSel ? 'Viendo' : 'Ver'}</button>
+        </div>`;
+      }).join("");
+    }
+    window.selectClientOrderToView = function(orderId) {
+      selectedTrackingOrderId = orderId;
+      const found = clientActiveOrdersList.find(o => o.id === orderId);
+      if (found) { activeOrderId = found.id; activeOrder = found; renderTrackingUI(found); renderMultiOrderCards(); }
+    };
+
+    function listenClientAllOrders() {
+      if (clientOrdersUnsub) { try { clientOrdersUnsub(); } catch(_) {} clientOrdersUnsub = null; }
+      if (!useFirebase || !db || !currentClient?.username) { clearClientSessionOrdersState(); return; }
+      const myUser = String(currentClient.username);
+      clientOrdersUnsub = db.collection("pedidos").where("clientUsername", "==", myUser).onSnapshot(snap => {
+        if (!currentClient || String(currentClient.username) !== myUser) return;
+        clientAllOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const mineActive = clientAllOrders.filter(o => !["Entregado", "Cancelado"].includes(o.estado || o.status || ""));
+        if (activeOrder?.isPendingSend && String(activeOrder.clientUsername || "") === myUser && !mineActive.some(x => x.id === activeOrder.id)) mineActive.unshift(activeOrder);
+        clientActiveOrdersList = mineActive;
+        orderHistory = clientAllOrders.filter(o => ["Entregado", "Cancelado"].includes(o.estado || o.status || "")).sort((a, b) => (b.archivedAt || b.timestamp || 0) - (a.archivedAt || a.timestamp || 0));
+        localStorage.setItem("angies_client_history", JSON.stringify(orderHistory));
+        renderClientHistory();
+        if (!mineActive.length) {
+          selectedTrackingOrderId = "";
+          if (!activeOrder?.isPendingSend) { activeOrder = null; activeOrderId = ""; localStorage.removeItem("angies_active_order_id"); localStorage.removeItem("angies_active_order_data"); renderTrackingUI(null); }
+        } else {
+          if (!selectedTrackingOrderId || !mineActive.some(x => x.id === selectedTrackingOrderId)) selectedTrackingOrderId = mineActive[0].id;
+          const cur = mineActive.find(x => x.id === selectedTrackingOrderId);
+          if (cur) { activeOrder = cur; activeOrderId = cur.id; localStorage.setItem("angies_active_order_id", activeOrderId); localStorage.setItem("angies_active_order_data", JSON.stringify(activeOrder)); renderTrackingUI(activeOrder); }
+        }
+        renderMultiOrderCards();
+      });
+    }
+
+    function updateClientIdentityBanner() {
+      const disp = document.getElementById("clientNameDisplay");
+      if (!disp) return;
+      if (currentClient?.name) {
+        disp.textContent = currentClient.username ? `${currentClient.name} (@${currentClient.username})` : currentClient.name;
+      } else {
+        disp.textContent = "Invitado (inicia sesión)";
+      }
+    }
+
+    function syncClientSessionButtons(visible) {
+      document.getElementById("btnClientLogout")?.classList.toggle("hidden", !visible);
+      document.getElementById("btnClientChangePass")?.classList.toggle("hidden", !visible);
+      updateClientIdentityBanner();
+    }
+    window.switchClientAuthMode = function(mode) {
+      clientAuthMode = mode;
+      const isReg = mode === "register";
+      document.getElementById("clientAuthNameWrap")?.classList.toggle("hidden", !isReg);
+      document.getElementById("clientAuthEmailWrap")?.classList.toggle("hidden", !isReg);
+      document.getElementById("clientAuthTitle").textContent = isReg ? "Crear Cuenta" : "Iniciar Sesión";
+      document.getElementById("clientAuthSubmitBtn").textContent = isReg ? "Registrarme y Entrar" : "Entrar";
+      document.getElementById("clientTabLogin").className = !isReg ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#3E2723] text-[#FFD54F]" : "flex-1 py-2 rounded-xl text-xs font-extrabold text-[#4E342E]";
+      document.getElementById("clientTabRegister").className = isReg ? "flex-1 py-2 rounded-xl text-xs font-extrabold bg-[#3E2723] text-[#FFD54F]" : "flex-1 py-2 rounded-xl text-xs font-extrabold text-[#4E342E]";
+      document.getElementById("clientAuthError")?.classList.add("hidden");
+    };
+    function showClientAuthError(msg) { const err = document.getElementById("clientAuthError"); if (err) { err.textContent = msg; err.classList.remove("hidden"); } }
+    async function findClientDocByEmail(emailLower) {
+      if (!useFirebase || !db || !emailLower) return null;
+      const snap = await db.collection("clientes").where("emailLower", "==", emailLower).limit(1).get();
+      return snap.empty ? null : { id: snap.docs[0].id, data: snap.docs[0].data() || {} };
+    }
+    window.submitClientAuth = async function() {
+      const user = (document.getElementById("clientAuthUser")?.value || "").trim();
+      const pass = (document.getElementById("clientAuthPass")?.value || "");
+      const name = (document.getElementById("clientAuthName")?.value || "").trim();
+      const email = (document.getElementById("clientAuthEmail")?.value || "").trim();
+      const emailLower = email.toLowerCase();
+      if (!user || !pass) { showClientAuthError("Ingresa usuario y contraseña."); return; }
+      const docId = encodeURIComponent(user);
+      if (clientAuthMode === "register") {
+        if (!name) { showClientAuthError("Ingresa tu nombre."); return; }
+        if (!email || !email.includes("@")) { showClientAuthError("Ingresa un correo electrónico válido."); return; }
+        if (useFirebase && db) {
+          try {
+            if (await findClientDocByEmail(emailLower)) { showClientAuthError("Ese correo ya está registrado."); return; }
+            const snap = await db.collection("clientes").doc(docId).get();
+            if (snap.exists) { showClientAuthError("Ese usuario ya está registrado."); return; }
+            await db.collection("clientes").doc(docId).set({ name, username: user, email, emailLower, password: pass, createdAt: Date.now() });
+          } catch (e) { showClientAuthError("Error al registrar: " + e.message); return; }
+        }
+        currentClient = { name, username: user, email };
+      } else {
+        if (useFirebase && db) {
+          try {
+            const snap = await db.collection("clientes").doc(docId).get();
+            if (!snap.exists) { showClientAuthError("Usuario no encontrado."); return; }
+            const d = snap.data() || {};
+            if (d.password !== pass) { showClientAuthError("Contraseña incorrecta."); return; }
+            currentClient = { name: d.name || user, username: d.username || user, email: d.email || "" };
+          } catch (e) { showClientAuthError("Error al iniciar sesión: " + e.message); return; }
+        } else currentClient = { name: user, username: user, email: "" };
+      }
+      clearClientSessionOrdersState();
+      localStorage.setItem("angies_client_session", JSON.stringify(currentClient));
+      document.getElementById("clientAuthModal")?.classList.add("hidden");
+      syncClientSessionButtons(true);
+      const cn = document.getElementById("custName"); if (cn && !cn.value) cn.value = currentClient.name;
+      showToast("👋 Hola, " + currentClient.name);
+      listenClientAllOrders();
+    };
+    window.logoutClient = function() {
+      if (!confirm("¿Cerrar sesión en esta cuenta?")) return;
+      localStorage.removeItem("angies_client_session");
+      currentClient = null;
+      clearClientSessionOrdersState();
+      syncClientSessionButtons(false);
+      document.getElementById("clientAuthModal")?.classList.remove("hidden");
+    };
+
+    function setClientRecoverMsg(msg, isErr) {
+      const el = document.getElementById("clientRecoverMsg"); if (!el) return;
+      el.textContent = msg;
+      el.className = "text-xs font-bold rounded-xl px-3 py-2 text-center " + (isErr ? "bg-red-50 text-red-700 border border-red-200" : "bg-amber-50 text-[#3E2723] border border-[#FFC107]");
+      el.classList.remove("hidden");
+    }
+    window.openClientRecoverModal = function() {
+      const pre = (document.getElementById("clientAuthEmail")?.value || "").trim();
+      const inp = document.getElementById("clientRecoverEmail"); if (inp && pre) inp.value = pre;
+      document.getElementById("clientRecoverStep1")?.classList.remove("hidden");
+      document.getElementById("clientRecoverStep2")?.classList.add("hidden");
+      document.getElementById("clientRecoverMsg")?.classList.add("hidden");
+      document.getElementById("clientRecoverModal")?.classList.remove("hidden");
+    };
+    window.closeClientRecoverModal = function() { document.getElementById("clientRecoverModal")?.classList.add("hidden"); };
+    window.sendClientResetCode = async function() {
+      const email = (document.getElementById("clientRecoverEmail")?.value || "").trim();
+      const emailLower = email.toLowerCase();
+      if (!email || !email.includes("@")) { setClientRecoverMsg("Ingresa un correo válido.", true); return; }
+      if (!useFirebase || !db) { setClientRecoverMsg("Sin conexión a Firebase.", true); return; }
+      try {
+        const found = await findClientDocByEmail(emailLower);
+        if (!found) { setClientRecoverMsg("No existe cuenta con ese correo.", true); return; }
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        const token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        const resetDocId = encodeURIComponent("clientes_" + emailLower);
+        await db.collection("password_resets").doc(resetDocId).set({ role: "clientes", userDocId: found.id, email: emailLower, code, token, expiresAt: Date.now() + 900000, used: false, createdAt: Date.now() });
+        clientPendingReset = { resetDocId, userDocId: found.id, emailLower, code, token };
+        document.getElementById("clientRecoverEmailLabel").textContent = email;
+        document.getElementById("clientRecoverStep1")?.classList.add("hidden");
+        document.getElementById("clientRecoverStep2")?.classList.remove("hidden");
+        setClientRecoverMsg("Código generado: " + code, false);
+      } catch (e) { setClientRecoverMsg("Error: " + e.message, true); }
+    };
+    window.confirmClientPasswordReset = async function() {
+      const codeInp = (document.getElementById("clientResetCodeInput")?.value || "").trim();
+      const newPass = (document.getElementById("clientNewPassInput")?.value || "");
+      if (!codeInp || !newPass || !useFirebase || !db) { setClientRecoverMsg("Completa código y contraseña.", true); return; }
+      const emailLower = (document.getElementById("clientRecoverEmail")?.value || "").trim().toLowerCase();
+      const resetDocId = clientPendingReset?.resetDocId || encodeURIComponent("clientes_" + emailLower);
+      const snap = await db.collection("password_resets").doc(resetDocId).get();
+      if (!snap.exists) { setClientRecoverMsg("Solicita primero el código.", true); return; }
+      const r = snap.data() || {};
+      if (r.used || Date.now() > Number(r.expiresAt || 0) || String(r.code) !== codeInp) { setClientRecoverMsg("Código inválido o expirado.", true); return; }
+      await db.collection("clientes").doc(r.userDocId).update({ password: newPass, updatedAt: Date.now() });
+      await db.collection("password_resets").doc(resetDocId).update({ used: true });
+      setClientRecoverMsg("✅ Contraseña actualizada.", false);
+      setTimeout(() => { closeClientRecoverModal(); window.switchClientAuthMode("login"); }, 1100);
+    };
+    window.openClientChangePassModal = function() {
+      if (!currentClient) { showToast("⚠️ Inicia sesión primero"); return; }
+      ["clientCurrentPassInput", "clientChangeNewPassInput", "clientChangeConfirmPassInput"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      document.getElementById("clientChangePassMsg")?.classList.add("hidden");
+      document.getElementById("clientChangePassModal")?.classList.remove("hidden");
+    };
+    window.closeClientChangePassModal = function() { document.getElementById("clientChangePassModal")?.classList.add("hidden"); };
+    window.submitClientChangePassword = async function() {
+      const curPass = document.getElementById("clientCurrentPassInput")?.value || "";
+      const newPass = document.getElementById("clientChangeNewPassInput")?.value || "";
+      const confPass = document.getElementById("clientChangeConfirmPassInput")?.value || "";
+      const msgEl = document.getElementById("clientChangePassMsg");
+      const showMsg = (txt, err) => { if (!msgEl) return; msgEl.textContent = txt; msgEl.className = "text-xs font-bold rounded-xl px-3 py-2 text-center " + (err ? "bg-red-50 text-red-700 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"); msgEl.classList.remove("hidden"); };
+      if (!currentClient?.username || !curPass || !newPass || newPass !== confPass || !useFirebase || !db) { showMsg("Verifica los campos.", true); return; }
+      const docId = encodeURIComponent(currentClient.username);
+      const snap = await db.collection("clientes").doc(docId).get();
+      if (!snap.exists || (snap.data()?.password !== curPass)) { showMsg("Contraseña actual incorrecta.", true); return; }
+      await db.collection("clientes").doc(docId).update({ password: newPass, updatedAt: Date.now() });
+      showMsg("✅ Contraseña actualizada.", false);
+      setTimeout(() => closeClientChangePassModal(), 1000);
+    };
+
+    const APP_THEMES = {
+      classic:  { gradFrom: "#6D4C41", gradTo: "#4E342E", dark: "#3E2723", accent: "#FFC107", accentLight: "#FFD54F", title: "#FFE066", bg: "#FAF6F0" },
+      crimson:  { gradFrom: "#991B1B", gradTo: "#7F1D1D", dark: "#450A0A", accent: "#F59E0B", accentLight: "#FDE68A", title: "#FEF08A", bg: "#FEF2F2" },
+      ocean:    { gradFrom: "#1E3A8A", gradTo: "#172554", dark: "#0F172A", accent: "#38BDF8", accentLight: "#BAE6FD", title: "#E0F2FE", bg: "#F0F9FF" },
+      forest:   { gradFrom: "#166534", gradTo: "#14532D", dark: "#052E16", accent: "#FACC15", accentLight: "#FEF08A", title: "#FEF08A", bg: "#F0FDF4" },
+      sunset:   { gradFrom: "#C2410C", gradTo: "#7C2D12", dark: "#431407", accent: "#FBBF24", accentLight: "#FDE68A", title: "#FEF08A", bg: "#FFF7ED" },
+      night:    { gradFrom: "#27272A", gradTo: "#18181B", dark: "#09090B", accent: "#EAB308", accentLight: "#FEF08A", title: "#FDE047", bg: "#F4F4F5" },
+      white:    { gradFrom: "#FFFFFF", gradTo: "#F3F4F6", dark: "#E5E7EB", accent: "#9CA3AF", accentLight: "#D1D5DB", title: "#1F2937", bg: "#FFFFFF" },
+      sky:      { gradFrom: "#BAE6FD", gradTo: "#93C5FD", dark: "#60A5FA", accent: "#3B82F6", accentLight: "#DBEAFE", title: "#1E3A8A", bg: "#F0F9FF" },
+      sage:     { gradFrom: "#BBF7D0", gradTo: "#86EFAC", dark: "#4ADE80", accent: "#22C55E", accentLight: "#DCFCE7", title: "#14532D", bg: "#F0FDF4" },
+      lavender: { gradFrom: "#DDD6FE", gradTo: "#C4B5FD", dark: "#A78BFA", accent: "#8B5CF6", accentLight: "#EDE9FE", title: "#4C1D95", bg: "#F5F3FF" },
+      peach:    { gradFrom: "#FED7AA", gradTo: "#FDBA74", dark: "#FB923C", accent: "#F97316", accentLight: "#FFEDD5", title: "#7C2D12", bg: "#FFF7ED" },
+      rose:     { gradFrom: "#FBCFE8", gradTo: "#F9A8D4", dark: "#F472B6", accent: "#EC4899", accentLight: "#FCE7F3", title: "#831843", bg: "#FDF2F8" },
+      sand:     { gradFrom: "#E7E5E4", gradTo: "#D6D3D1", dark: "#A8A29E", accent: "#78716C", accentLight: "#F5F5F4", title: "#292524", bg: "#FAFAF9" }
+    };
+
+    function _isColorLight(hex) {
+      const c = String(hex || "").replace("#", "");
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substr(0,2), 16), g = parseInt(c.substr(2,2), 16), b = parseInt(c.substr(4,2), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+    }
+
+    function applySyncedTheme(themeId) {
+      const t = APP_THEMES[themeId] || APP_THEMES.classic;
+      const lightHeader = _isColorLight(t.gradFrom);
+      const lightDark = _isColorLight(t.dark);
+      const lightAccent = _isColorLight(t.accent);
+      const lightBg = _isColorLight(t.bg);
+
+      const headerText = lightHeader ? "#1F2937" : "#FAF6F0";
+      const headerSub = lightHeader ? t.title : t.accentLight;
+      const btnBg = lightDark ? t.accent : t.dark;
+      const btnText = _isColorLight(btnBg) ? "#1F2937" : (t.accentLight || "#FFFFFF");
+      const accentBtnText = lightAccent ? "#1F2937" : "#FFFFFF";
+      const navActiveBg = lightHeader ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.18)";
+      const navActiveText = lightHeader ? t.title : t.accentLight;
+      const bodyText = lightBg ? "#2B1B17" : "#F9FAFB";
+
+      const root = document.documentElement.style;
+      root.setProperty("--theme-grad-from", t.gradFrom);
+      root.setProperty("--theme-grad-to", t.gradTo);
+      root.setProperty("--theme-dark", t.dark);
+      root.setProperty("--theme-accent", t.accent);
+      root.setProperty("--theme-accent-light", t.accentLight);
+      root.setProperty("--theme-title", t.title);
+      root.setProperty("--theme-bg", t.bg);
+      root.setProperty("--theme-body-text", bodyText);
+      root.setProperty("--theme-header-text", headerText);
+      root.setProperty("--theme-header-sub", headerSub);
+      root.setProperty("--theme-btn-bg", btnBg);
+      root.setProperty("--theme-btn-text", btnText);
+      root.setProperty("--theme-accent-btn-bg", t.accent);
+      root.setProperty("--theme-accent-btn-text", accentBtnText);
+      root.setProperty("--theme-badge-bg", btnBg);
+      root.setProperty("--theme-badge-text", btnText);
+      root.setProperty("--theme-nav-bg", t.gradTo);
+      root.setProperty("--theme-nav-text", headerText);
+      root.setProperty("--theme-nav-active-bg", navActiveBg);
+      root.setProperty("--theme-nav-active-text", navActiveText);
+      root.setProperty("--theme-toast-bg", t.gradTo);
+      root.setProperty("--theme-toast-text", headerText);
+      root.setProperty("--theme-toast-border", t.accent);
+      document.body.style.backgroundColor = t.bg;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", t.gradFrom);
+    }
+
+    function init() {
+      updateClientIdentityBanner();
+      if (typeof firebase !== "undefined") {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore(); useFirebase = true;
+        db.collection("config").doc("negocio").onSnapshot(doc => {
+          if (!doc.exists) return;
+          const d = doc.data() || {};
+          bizConfig = { ...bizConfig, title: d.title || d.titulo || bizConfig.title, address: d.address || d.direccion || bizConfig.address, hours: d.hours || d.horario || bizConfig.hours, serviceArea: (d.serviceArea !== undefined && d.serviceArea !== null && String(d.serviceArea).trim() !== "") ? String(d.serviceArea).trim() : (d.zonaServicio || bizConfig.serviceArea), phone: d.phone || d.telefono || "", clabe: d.clabe || d.cuentaClabe || "", deliveryFee: Number.isFinite(Number(d.deliveryFee)) ? Number(d.deliveryFee) : 40, storeLat: Number(d.storeLat) || 20.656194, storeLng: Number(d.storeLng) || -105.217556, logo: d.logo || "", dailyOffer: d.dailyOffer || "", paymentMethods: d.paymentMethods || null };
+          applyPaymentMethodsVisibility(); updateClabeDisplay();
+          document.getElementById("headerTitle").textContent = bizConfig.title;
+          document.getElementById("headerAddress").textContent = `📍 ${bizConfig.address}`;
+          document.getElementById("headerHours").textContent = `🕠 ${bizConfig.hours}`;
+          const fsaEl = document.getElementById("footerServiceArea"); if (fsaEl) fsaEl.textContent = bizConfig.serviceArea || "Servicio en todo Puerto Vallarta";
+          const rBadge = document.getElementById("headerRestDayBadge"); if (rBadge) rBadge.textContent = `Descanso: ${d.restDays || d.diasDescanso || "Lunes"}`;
+          if (bizConfig.logo) document.getElementById("headerLogo").innerHTML = `<img src="${escapeHtml(bizConfig.logo)}" class="w-full h-full object-cover" />`;
+          const cleanPhone = String(bizConfig.phone || "").replace(/\D/g, "");
+          const callBtn = document.getElementById("btnCallRestaurantHeader");
+          if (callBtn) { if (cleanPhone) { callBtn.href = `tel:${cleanPhone}`; callBtn.classList.remove("hidden"); } else callBtn.classList.add("hidden"); }
+          applySyncedTheme(d.theme || "classic");
+          STORE_FIXED_COORDS[0] = bizConfig.storeLat; STORE_FIXED_COORDS[1] = bizConfig.storeLng;
+          FIXED_DELIVERY_FEE = bizConfig.deliveryFee;
+          const offerBox = document.getElementById("dailyOfferBannerBox"), offerTxt = document.getElementById("dailyOfferBannerText");
+          if (offerBox && offerTxt) {
+            if (bizConfig.dailyOffer) { offerTxt.textContent = bizConfig.dailyOffer; offerBox.classList.remove("hidden"); }
+            else offerBox.classList.add("hidden");
+          }
+          updateCartUI();
+          if (activeOrder) renderTrackingUI(activeOrder);
+        });
+        db.collection("menu").onSnapshot(snap => {
+          menuItems = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (Number(a.order) || 999999) - (Number(b.order) || 999999));
+          renderMenu();
+        });
+      }
+      if (!currentClient) document.getElementById("clientAuthModal")?.classList.remove("hidden");
+      else {
+        syncClientSessionButtons(true);
+        const cn = document.getElementById("custName"); if (cn && !cn.value) cn.value = currentClient.name;
+        listenClientAllOrders();
+      }
+      if (activeOrder?.isPendingSend) scheduleDelayedOrderSend(activeOrder);
+      else if (activeOrderId) subscribeActiveOrder(activeOrderId);
+      updateCartUI(); updateTrackingActiveBadge(); renderClientHistory();
+      if (activeOrder) renderTrackingUI(activeOrder);
+    }
+    init();
+  </script>
+</body>
+</html>
