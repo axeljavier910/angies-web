@@ -1,0 +1,2302 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6D4C41" />
+  <title>Mesas en Local - Hamburguesas y Alitas Angies</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    input, textarea, select { -webkit-user-select: text !important; user-select: text !important; touch-action: manipulation; pointer-events: auto !important; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #FAF6F0; color: #2B1B17; }
+    #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-120px); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 9999; pointer-events: none; }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes offerPulseRed {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.7); }
+      50% { transform: scale(1.06); box-shadow: 0 0 12px 3px rgba(211, 47, 47, 0.45); }
+    }
+    .offer-badge-red { animation: offerPulseRed 1.3s ease-in-out infinite; }
+    .offer-card-red { border-color: #DC2626 !important; box-shadow: 0 8px 22px rgba(220, 38, 38, 0.22) !important; background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 35%) !important; }
+    @keyframes chicharraShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .chicharra-shake { animation: chicharraShake 0.35s ease-in-out infinite; }
+    .gps-pin-badge {
+      display: flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border-radius: 9999px;
+      font-size: 20px; border: 3px solid #FFFFFF;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+    :root {
+      --theme-grad-from: #6D4C41; --theme-grad-to: #4E342E; --theme-dark: #3E2723; --theme-accent: #FFC107;
+      --theme-accent-light: #FFD54F; --theme-title: #FFE066; --theme-bg: #FAF6F0; --theme-header-text: #FAF6F0;
+      --theme-header-sub: #FFE082; --theme-btn-bg: #3E2723; --theme-btn-text: #FFD54F; --theme-accent-btn-bg: #FFC107;
+      --theme-accent-btn-text: #3E2723; --theme-toast-bg: #4E342E; --theme-toast-text: #FFD54F; --theme-toast-border: #FFC107;
+      --theme-badge-bg: #3E2723; --theme-badge-text: #FFD54F; --theme-nav-bg: #4E342E;
+      --theme-nav-text: #EFEBE9; --theme-nav-active-bg: rgba(255, 193, 7, 0.25); --theme-nav-active-text: #FFD54F;
+      --theme-body-text: #2B1B17;
+    }
+    body { background-color: var(--theme-bg) !important; color: var(--theme-body-text) !important; transition: background-color 0.25s ease, color 0.25s ease; }
+    header { background: linear-gradient(to right, var(--theme-grad-from), var(--theme-grad-to)) !important; border-bottom-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    header h1, #headerTitle { color: var(--theme-title) !important; }
+    #headerAddress { color: var(--theme-header-sub) !important; }
+    #headerLogo { background-color: var(--theme-accent) !important; border-color: var(--theme-accent) !important; color: var(--theme-accent-btn-text) !important; }
+    footer, footer > div { background: linear-gradient(to right, var(--theme-grad-to), var(--theme-dark)) !important; border-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    #footerBrandTitle { color: var(--theme-title) !important; }
+    #toast { background-color: var(--theme-toast-bg) !important; color: var(--theme-toast-text) !important; border-color: var(--theme-toast-border) !important; }
+    nav#desktopNav { background-color: var(--theme-grad-to) !important; border: 2px solid var(--theme-accent) !important; }
+    nav#desktopNav .tab-btn { color: var(--theme-nav-text) !important; }
+    nav#desktopNav .tab-btn.tab-active { background-color: var(--theme-btn-bg) !important; color: var(--theme-btn-text) !important; }
+    nav.fixed { background-color: var(--theme-nav-bg) !important; border-top-color: var(--theme-accent) !important; }
+    nav.fixed .mob-tab-btn { color: var(--theme-nav-text) !important; }
+    nav.fixed .mob-tab-btn.tab-active { background-color: var(--theme-nav-active-bg) !important; color: var(--theme-nav-active-text) !important; }
+    #cartBadgeDesktop, #cartBadgeMobile { background-color: var(--theme-accent) !important; color: var(--theme-accent-btn-text) !important; }
+
+    /* === ANIMACIONES PARA 40 TEMAS Y EFECTOS EN CABECERA/FOOTER === */
+    @keyframes themeGradShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes neonPulseBorder {
+      0%, 100% { box-shadow: 0 4px 20px var(--theme-accent), inset 0 -2px 10px rgba(255,255,255,0.2); }
+      50% { box-shadow: 0 4px 36px var(--theme-accent-light), inset 0 -2px 18px rgba(255,255,255,0.45); }
+    }
+    header, footer {
+      position: relative;
+      overflow: hidden;
+    }
+    header > *, footer > * {
+      position: relative;
+      z-index: 2;
+    }
+    .theme-fx-layer {
+      position: absolute !important;
+      inset: 0;
+      z-index: 1 !important;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.45;
+      transition: opacity 0.4s ease;
+    }
+    .theme-fx-layer canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    body.theme-animated header,
+    body.theme-animated footer {
+      background-size: 250% 250% !important;
+      animation: themeGradShift 7s ease infinite !important;
+    }
+    body.theme-neon header {
+      animation: themeGradShift 5s ease infinite, neonPulseBorder 2.4s ease-in-out infinite !important;
+    }
+    body.theme-neon footer {
+      animation: themeGradShift 5s ease infinite !important;
+    }
+    .fx-shimmer-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 20%, rgba(255,255,255,0.22) 50%, transparent 80%);
+      background-size: 220% 100%;
+      animation: themeGradShift 4.2s linear infinite;
+      pointer-events: none;
+    }
+  
+    @keyframes zeroFeeHop {
+      0%, 100% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-6px) scale(1.03); }
+      75% { transform: translateY(-2px) scale(1.01); }
+    }
+    .zero-fee-hop { animation: zeroFeeHop 1.5s ease-in-out infinite; }
+    .offer-order-item-red {
+      background: #FEF2F2;
+      border: 1.5px solid #DC2626;
+      border-left: 5px solid #DC2626;
+      border-radius: 0.75rem;
+      padding: 0.45rem 0.65rem;
+      animation: offerPulseRed 1.5s ease-in-out infinite;
+    }
+    .offer-red-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #DC2626;
+      color: #FFFFFF;
+      border: 1.5px solid #FFFFFF;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      box-shadow: 0 0 10px rgba(220, 38, 38, 0.75);
+      text-transform: uppercase;
+    }
+    .offer-red-square {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      background: #DC2626;
+      border: 1.5px solid #FFFFFF;
+      border-radius: 3px;
+      box-shadow: 0 0 8px rgba(220, 38, 38, 0.85);
+      vertical-align: middle;
+    }
+  </style>
+  <style id="angies-theme-override">
+    header, header.sticky { background: linear-gradient(to right, var(--theme-grad-from), var(--theme-grad-to)) !important; border-bottom-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    footer, footer > div { background: linear-gradient(to right, var(--theme-grad-to), var(--theme-dark)) !important; border-color: var(--theme-accent) !important; color: var(--theme-header-text) !important; }
+    nav.fixed, nav#desktopNav { background-color: var(--theme-nav-bg) !important; border-color: var(--theme-accent) !important; }
+  </style>
+</head>
+<body class="pb-32 md:pb-12 overflow-hidden">
+  <div id="toast" class="border-2 px-5 py-2.5 rounded-full font-bold text-sm shadow-2xl whitespace-nowrap max-w-[92vw] truncate">✅ Listo</div>
+
+  <!-- MODAL BLOQUEADOR DE INICIO: VALIDACIÓN GPS EN LOCAL -->
+  <div id="gpsGateModal" class="fixed inset-0 z-[250] bg-[#1A0F0C]/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div id="gpsGateCard" class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4 my-auto">
+      <div class="text-center space-y-1.5">
+        <div id="gpsGateIcon" class="text-5xl leading-none">📍🍽️</div>
+        <h2 id="gpsGateTitle" class="text-lg sm:text-xl font-black text-[#3E2723]">Enciende tu GPS para validar que estás en el local</h2>
+        <p id="gpsGateSubtitle" class="text-xs font-bold text-[#6E5C56]">Comparamos tu ubicación en tiempo real con Hamburguesas y Alitas Angies antes de abrir las mesas.</p>
+      </div>
+
+      <!-- MAPITA COMPARATIVO RESTAURANTE VS CLIENTE -->
+      <div class="rounded-2xl overflow-hidden border-2 border-[#3E2723] bg-[#EFE7DC] relative">
+        <div id="gpsGateMap" class="w-full h-48 z-10"></div>
+        <div class="flex items-center justify-between px-3 py-1.5 bg-[#3E2723] text-[11px] font-black text-[#FFD54F]">
+          <span>🍔 Restaurante</span>
+          <span id="gpsDistanceBadge" class="px-2 py-0.5 rounded-full bg-black/30 text-white">Distancia: --</span>
+          <span>🙋 Cliente</span>
+        </div>
+      </div>
+
+      <!-- ESTADO DE VALIDACIÓN / ALERTA DE CHICHARRITA -->
+      <div id="gpsGateStatusBox" class="rounded-2xl p-3 border-2 border-[#FFC107] bg-[#FFF8E1] text-center space-y-1">
+        <div id="gpsGateStatusText" class="text-xs font-black text-[#3E2723]">GPS apagado. Presiona el botón para encenderlo.</div>
+        <div id="gpsGateDetailText" class="text-[11px] font-semibold text-[#5D4037]">Radio permitido: 25 m alrededor del local.</div>
+      </div>
+
+      <!-- BOTONES DE ACCIÓN -->
+      <div class="space-y-2">
+        <button type="button" id="btnGateEnableGps" onclick="activateGateGps()" class="w-full bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-black text-sm py-3.5 rounded-2xl shadow-lg active:scale-95 transition">
+          📍 Encender GPS y validar ubicación
+        </button>
+
+        <button type="button" id="btnGateEnterStore" disabled onclick="enterStoreFromGate()" class="hidden w-full bg-[#FFC107] hover:bg-[#FFB300] text-[#3E2723] font-black text-base py-4 rounded-2xl shadow-xl border-2 border-[#3E2723] active:scale-95 transition">
+          ✅ Estás en el local — Entrar a Mesas
+        </button>
+
+        <button type="button" id="btnGateStopBuzzer" onclick="stopChicharraAlarm()" class="hidden w-full bg-red-700 hover:bg-red-800 text-white font-black text-xs py-2.5 rounded-2xl shadow active:scale-95 transition">
+          🔇 Silenciar chicharrita (sigue bloqueado fuera del local)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTA FLOTANTE: PEDIDO LISTO -->
+  <div id="tableReadyAlertBanner" class="hidden fixed inset-x-4 top-20 z-[150] max-w-md mx-auto bg-gradient-to-b from-[#FFEB3B] via-[#FFD54F] to-[#FFC107] text-[#3E2723] rounded-3xl p-5 border-4 border-white" style="box-shadow: 0 0 48px 18px rgba(255, 193, 7, 0.9), 0 0 95px 32px rgba(255, 235, 59, 0.6);">
+    <div class="flex flex-col items-center text-center gap-2">
+      <div class="text-5xl">🔔🍽️</div>
+      <div class="font-black text-xl leading-tight text-[#3E2723]">¡YA ESTÁ TU PEDIDO!</div>
+      <div id="tableReadyAlertText" class="text-sm font-bold text-[#4E342E]">Tu orden ya está lista en cocina.</div>
+      <button type="button" onclick="dismissTableReadyAlert()" class="mt-2 w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl shadow active:scale-95 transition">¡Enterado!</button>
+    </div>
+  </div>
+
+  <!-- MODAL DE JUEGOS MIENTRAS ESPERA -->
+  <div id="waitGamesModal" class="hidden fixed inset-0 z-[140] bg-black/80 flex items-center justify-center p-2 sm:p-4" onclick="if(event.target.id==='waitGamesModal') closeWaitGamesModal()">
+    <div id="waitGamesCard" class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-3 sm:p-4 max-w-lg w-full shadow-2xl space-y-2.5 max-h-[86vh] overflow-y-auto flex flex-col transition-all duration-200">
+      <div class="flex items-center justify-between border-b border-[#E6DDD2] pb-2 shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-black text-[#3E2723] leading-tight">🎮 ¡Pedido enviado!</h3>
+          <p class="text-[10px] font-bold text-[#6E5C56]">Te avisamos con alarma cuando esté listo.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnWaitGamesFullscreen" onclick="toggleWaitGamesFullscreen()" class="h-8 px-2.5 rounded-full bg-[#3E2723] text-[#FFD54F] font-black text-[11px] shadow active:scale-95 transition">⛶</button>
+          <button type="button" onclick="closeWaitGamesModal()" title="Salir" class="px-2.5 h-8 rounded-full bg-red-600 text-white font-black text-[11px] shrink-0 shadow active:scale-95 transition">✕ Salir</button>
+        </div>
+      </div>
+
+      <div class="bg-[#EFE7DC] p-2 rounded-2xl shrink-0 border border-[#FFC107]/70 flex items-center gap-2">
+        <div class="flex-1 min-w-0">
+          <label for="gameSelectorList" class="block text-[10px] font-black text-[#3E2723] mb-0.5">🎯 Lista de juegos:</label>
+          <select id="gameSelectorList" onchange="switchWaitGame(this.value)" class="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#3E2723] text-[#3E2723] font-black text-sm shadow-sm outline-none">
+            <option value="jenga">🪵  Jenga Torre</option>
+            <option value="ttt">⭕  Gato (Tic-Tac-Toe)</option>
+            <option value="tetris">🧱  Tetris</option>
+            <option value="snake">🐍  Culebrita</option>
+            <option value="dino">🦖  Dinosaurio</option>
+            <option value="pacman">🟡  Pac-Man</option>
+            <option value="ducks">🦆  Disparar a Patos</option>
+            <option value="memory">🃏  Memoria</option>
+            <option value="pong">🏓  Pong</option>
+            <option value="breakout">🧱  Breakout</option>
+            <option value="flappy">🐦  Flappy</option>
+            <option value="space">🚀  Naves Espaciales</option>
+            <option value="mole">🔨  Golpea Topos</option>
+            <option value="trivia">🧠  Trivia Angies</option>
+            <option value="hangman">🪢  Ahorcado</option>
+            <option value="avioncitos">✈️  Avioncitos Retro</option>
+            <option value="reaction">⚡  Reflejos Express</option>
+            <option value="rps">✊  Piedra Papel Tijera</option>
+          </select>
+        </div>
+        <button type="button" onclick="closeWaitGamesModal()" title="Salir de juegos" class="mt-4 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shrink-0 shadow active:scale-95 transition">✕</button>
+      </div>
+
+      <div id="waitGamesStage" class="flex-1 min-h-[290px] flex flex-col justify-start bg-white/80 rounded-2xl p-2.5 border border-[#E6DDD2] overflow-x-hidden overflow-y-auto">
+        <div id="gameJengaPanel" class="space-y-2 w-full">
+          <div class="flex items-center justify-between gap-2 text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Bloques: <strong id="jengaScore" class="text-[#2E7D32]">0</strong></span>
+            <span id="jengaStatus" class="text-[#3E2723] truncate">🪵 Toca un bloque</span>
+            <button type="button" onclick="startJengaGame()" class="bg-[#3E2723] text-[#FFD54F] px-2.5 py-1 rounded-lg font-black text-[11px] shrink-0">🔄 Nueva</button>
+          </div>
+          <div class="flex justify-center"><canvas id="jengaCanvas" width="320" height="290" onclick="handleJengaClick(event)" class="bg-[#FFF8E1] rounded-2xl border-2 border-[#795548] w-full max-w-[360px] h-auto cursor-pointer"></canvas></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="jengaPullSafe()" class="bg-[#FFC107] text-[#3E2723] font-black text-xs py-2 rounded-xl shadow active:scale-95">🪵 Bloque seguro</button>
+            <button type="button" onclick="startJengaGame()" class="bg-[#3E2723] text-[#FFD54F] font-black text-xs py-2 rounded-xl shadow active:scale-95">🔄 Reiniciar</button>
+          </div>
+        </div>
+
+        <div id="gameTttPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span id="tttStatus" class="text-[#3E2723]">Tu turno: ❌</span>
+            <button type="button" onclick="resetTttGame()" class="bg-[#FFC107] text-[#3E2723] px-2.5 py-1 rounded-lg font-black text-[11px]">🔄 Reiniciar</button>
+          </div>
+          <div id="tttBoard" class="grid grid-cols-3 gap-2 max-w-[270px] w-full mx-auto"></div>
+        </div>
+
+        <div id="gameTetrisPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Líneas: <strong id="tetrisScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startTetrisGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="tetrisCanvas" width="220" height="308" class="bg-[#1B1B1B] rounded-xl border-2 border-[#FFC107] max-w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-4 gap-1.5 max-w-[280px] w-full mx-auto">
+            <button type="button" onclick="tetrisMove(-1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl text-sm active:scale-95">⬅️</button>
+            <button type="button" onclick="tetrisRotate()" class="bg-[#FFC107] text-[#3E2723] font-black py-2 rounded-xl text-sm active:scale-95">🔄</button>
+            <button type="button" onclick="tetrisMove(1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl text-sm active:scale-95">➡️</button>
+            <button type="button" onclick="tetrisDrop()" class="bg-[#3E2723] text-[#FFD54F] font-black py-2 rounded-xl text-sm active:scale-95">⬇️</button>
+          </div>
+        </div>
+
+        <div id="gameSnakePanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="snakeScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startSnakeGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="snakeCanvas" width="264" height="264" class="bg-[#1B3A26] rounded-xl border-2 border-[#FFC107] max-w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-3 gap-1.5 max-w-[190px] mx-auto">
+            <div></div><button type="button" onclick="snakeSetDir(0,-1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬆️</button><div></div>
+            <button type="button" onclick="snakeSetDir(-1,0)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬅️</button>
+            <button type="button" onclick="snakeSetDir(0,1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬇️</button>
+            <button type="button" onclick="snakeSetDir(1,0)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">➡️</button>
+          </div>
+        </div>
+
+        <div id="gameDinoPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="dinoScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startDinoGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="dinoCanvas" width="440" height="210" onclick="dinoJump()" class="bg-[#F7F7F7] rounded-xl border-2 border-[#3E2723] cursor-pointer w-full h-auto"></canvas></div>
+          <button type="button" onclick="dinoJump()" class="w-full bg-[#FFC107] text-[#3E2723] font-black text-xs py-2.5 rounded-xl shadow active:scale-95">🦖 Saltar</button>
+        </div>
+
+        <div id="gamePacmanPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="pacScore" class="text-[#2E7D32]">0</strong></span>
+            <span>Vidas: <strong id="pacLives" class="text-[#D84315]">3</strong></span>
+            <button type="button" onclick="startPacmanGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="pacCanvas" width="312" height="312" class="bg-[#000000] rounded-xl border-2 border-[#FFC107] max-w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-3 gap-1.5 max-w-[190px] mx-auto">
+            <div></div><button type="button" onclick="pacSetDir(0,-1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬆️</button><div></div>
+            <button type="button" onclick="pacSetDir(-1,0)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬅️</button>
+            <button type="button" onclick="pacSetDir(0,1)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬇️</button>
+            <button type="button" onclick="pacSetDir(1,0)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">➡️</button>
+          </div>
+        </div>
+
+        <div id="gameDucksPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Patos: <strong id="duckScore" class="text-[#2E7D32]">0</strong></span>
+            <span>Tiempo: <strong id="duckTime" class="text-[#D84315]">30s</strong></span>
+            <button type="button" onclick="startDucksGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Jugar</button>
+          </div>
+          <div id="ducksArena" class="relative w-full h-64 bg-gradient-to-b from-[#64B5F6] via-[#BBDEFB] to-[#66BB6A] rounded-2xl border-2 border-[#1565C0] overflow-hidden select-none cursor-crosshair">
+            <div class="absolute inset-0 flex items-center justify-center text-xs font-black text-[#0D47A1]">¡Pulsa Jugar y dispara a los patos! 🦆🎯</div>
+          </div>
+        </div>
+
+        <div id="gameMemoryPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Parejas: <strong id="memPairs" class="text-[#2E7D32]">0/8</strong></span>
+            <span>Movs: <strong id="memMoves" class="text-[#1565C0]">0</strong></span>
+            <button type="button" onclick="startMemoryGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">🔄 Nuevo</button>
+          </div>
+          <div id="memBoard" class="grid grid-cols-4 gap-2 max-w-[320px] mx-auto w-full"></div>
+        </div>
+
+        <div id="gamePongPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Tú: <strong id="pongPlayerScore" class="text-[#2E7D32]">0</strong></span>
+            <span>CPU: <strong id="pongCpuScore" class="text-[#D84315]">0</strong></span>
+            <button type="button" onclick="startPongGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="pongCanvas" width="420" height="240" class="bg-[#111827] rounded-xl border-2 border-[#FFC107] w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-2 gap-2 max-w-[280px] mx-auto">
+            <button type="button" onclick="pongMove(-32)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬆️ Arriba</button>
+            <button type="button" onclick="pongMove(32)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬇️ Abajo</button>
+          </div>
+        </div>
+
+        <div id="gameBreakoutPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="brkScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startBreakoutGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="brkCanvas" width="420" height="260" class="bg-[#1F2937] rounded-xl border-2 border-[#FFC107] w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-2 gap-2 max-w-[280px] mx-auto">
+            <button type="button" onclick="brkMove(-36)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬅️ Izq</button>
+            <button type="button" onclick="brkMove(36)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">➡️ Der</button>
+          </div>
+        </div>
+
+        <div id="gameFlappyPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="flappyScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startFlappyGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="flappyCanvas" width="380" height="260" onclick="flappyJump()" class="bg-[#7DD3FC] rounded-xl border-2 border-[#0284C7] cursor-pointer w-full h-auto"></canvas></div>
+          <button type="button" onclick="flappyJump()" class="w-full bg-[#FFC107] text-[#3E2723] font-black text-xs py-2.5 rounded-xl shadow active:scale-95">🐦 Volar</button>
+        </div>
+
+        <div id="gameSpacePanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="spaceScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startSpaceGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Iniciar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="spaceCanvas" width="380" height="260" class="bg-[#0F172A] rounded-xl border-2 border-[#FFC107] w-full h-auto"></canvas></div>
+          <div class="grid grid-cols-3 gap-1.5 max-w-[280px] mx-auto">
+            <button type="button" onclick="spaceMove(-30)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬅️</button>
+            <button type="button" onclick="spaceShoot()" class="bg-[#D32F2F] text-white font-black py-2 rounded-xl active:scale-95">🔥 Disparo</button>
+            <button type="button" onclick="spaceMove(30)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">➡️</button>
+          </div>
+        </div>
+
+        <div id="gameMolePanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="moleScore" class="text-[#2E7D32]">0</strong></span>
+            <span>Tiempo: <strong id="moleTime" class="text-[#D84315]">25s</strong></span>
+            <button type="button" onclick="startMoleGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Jugar</button>
+          </div>
+          <div id="moleGrid" class="grid grid-cols-3 gap-2 max-w-[300px] mx-auto w-full"></div>
+        </div>
+
+        <div id="gameTriviaPanel" class="hidden space-y-2.5 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="triviaScore" class="text-[#2E7D32]">0</strong></span>
+            <button type="button" onclick="startTriviaGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">🔄 Reiniciar</button>
+          </div>
+          <div class="bg-[#FFF8E1] border-2 border-[#FFC107] rounded-2xl p-3 space-y-2.5">
+            <div id="triviaQuestion" class="text-sm font-black text-[#3E2723] text-center">Cargando...</div>
+            <div id="triviaOptions" class="grid grid-cols-1 gap-2"></div>
+          </div>
+        </div>
+
+        <div id="gameHangmanPanel" class="hidden space-y-2.5 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Vidas: <strong id="hangLives" class="text-[#D84315]">6</strong></span>
+            <span id="hangStatus" class="text-[#3E2723]">Adivina la palabra</span>
+            <button type="button" onclick="startHangmanGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">🔄 Nueva</button>
+          </div>
+          <div class="bg-[#FFF8E1] border-2 border-[#FFC107] rounded-2xl p-3 text-center space-y-2">
+            <canvas id="hangCanvas" width="220" height="120" class="mx-auto bg-white rounded-xl border border-[#D8CBBF]"></canvas>
+            <div id="hangWord" class="text-xl font-black tracking-[0.28em] text-[#3E2723]">_ _ _ _ _</div>
+          </div>
+          <div id="hangLetters" class="grid grid-cols-7 gap-1 max-w-[330px] mx-auto w-full"></div>
+        </div>
+
+        <div id="gameAvioncitosPanel" class="hidden space-y-2 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Pts: <strong id="avionScore" class="text-[#2E7D32]">0</strong></span>
+            <span>Récord: <strong id="avionBest" class="text-[#1565C0]">0</strong></span>
+            <button type="button" onclick="startAvioncitosGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">▶ Jugar</button>
+          </div>
+          <div class="flex justify-center"><canvas id="avionCanvas" width="320" height="290" class="bg-[#081326] rounded-xl border-2 border-[#38BDF8] w-full max-w-[360px] h-auto"></canvas></div>
+          <div class="grid grid-cols-3 gap-1.5 max-w-[290px] mx-auto">
+            <button type="button" onclick="avionMove(-28)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">⬅️</button>
+            <button type="button" onclick="avionFire()" class="bg-red-600 text-white font-black py-2 rounded-xl active:scale-95">🔥 Disparo</button>
+            <button type="button" onclick="avionMove(28)" class="bg-[#EFE7DC] text-[#3E2723] font-black py-2 rounded-xl active:scale-95">➡️</button>
+          </div>
+        </div>
+
+        <div id="gameReactionPanel" class="hidden space-y-2.5 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Mejor: <strong id="reactBest" class="text-[#2E7D32]">--</strong></span>
+            <button type="button" onclick="startReactionGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">🔄 Reiniciar</button>
+          </div>
+          <button type="button" id="reactBtn" onclick="tapReactionGame()" class="w-full h-52 rounded-2xl border-4 border-[#3E2723] bg-amber-400 text-[#3E2723] font-black text-base p-4 flex flex-col items-center justify-center gap-2 shadow active:scale-95 transition">
+            <span class="text-4xl">⚡</span>
+            <span id="reactText">Toca para iniciar prueba de reflejos</span>
+          </button>
+        </div>
+
+        <div id="gameRpsPanel" class="hidden space-y-2.5 w-full">
+          <div class="flex items-center justify-between text-xs font-black bg-[#FAF6F0] px-3 py-1.5 rounded-xl border border-[#EFE7DC]">
+            <span>Tú: <strong id="rpsWins" class="text-[#2E7D32]">0</strong></span>
+            <span>CPU: <strong id="rpsLosses" class="text-[#D84315]">0</strong></span>
+            <button type="button" onclick="resetRpsGame()" class="bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-lg font-black text-[11px]">🔄 Reiniciar</button>
+          </div>
+          <div class="bg-[#FFF8E1] border-2 border-[#FFC107] rounded-2xl p-4 text-center space-y-2">
+            <div id="rpsArena" class="text-4xl">✊ vs 🤖</div>
+            <div id="rpsMsg" class="text-xs font-black text-[#3E2723]">Elige tu jugada</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="playRps('piedra')" class="bg-white border-2 border-[#3E2723] rounded-xl py-3 font-black text-xs active:scale-95">✊ Piedra</button>
+            <button type="button" onclick="playRps('papel')" class="bg-white border-2 border-[#3E2723] rounded-xl py-3 font-black text-xs active:scale-95">✋ Papel</button>
+            <button type="button" onclick="playRps('tijera')" class="bg-white border-2 border-[#3E2723] rounded-xl py-3 font-black text-xs active:scale-95">✌️ Tijera</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 shrink-0">
+        <button type="button" onclick="stopAllWaitGames(); showToast('⏹ Juegos detenidos');" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-xs py-2.5 rounded-2xl shadow active:scale-95">⏹ Detener juego</button>
+        <button type="button" onclick="closeWaitGamesModal()" class="w-full bg-[#EFE7DC] text-[#3E2723] font-extrabold text-xs py-2.5 rounded-2xl active:scale-95">Ver mi cuenta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 shadow-lg border-b-4">
+    <div class="max-w-5xl mx-auto px-4 py-3 space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div id="headerLogo" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-md shrink-0 overflow-hidden border-2">🪑</div>
+          <div class="min-w-0 flex-1">
+            <h1 id="headerTitle" class="text-sm sm:text-xl font-black leading-snug break-words">Hamburguesas y Alitas Angies</h1>
+            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7]">🍽️ Consumo en local • Mesas</span>
+              <span id="headerSelectedTableBadge" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-[#FFC107] text-[#3E2723]">Mesa -- 🔒</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btnToggleGps" onclick="toggleCustomerGps()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#3E2723] text-[#FFD54F] border border-[#FFC107]/80 text-[10px] font-black shadow-sm leading-none shrink-0 active:scale-95 transition">📍 GPS: OFF</button>
+        <span id="connBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF6F0]/95 text-[#2C1810] border border-[#FFC107]/70 text-[10px] font-black shadow-sm leading-none shrink-0">
+          <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span><span>En vivo</span>
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] bg-black/15 rounded-xl px-3 py-1.5">
+        <span id="headerAddress" class="font-semibold">📍 Calle Alameda 339, Colonia El Calvario, Puerto Vallarta, Jalisco</span>
+        <span id="headerHours" class="font-bold opacity-95">🕠 5:30 PM - 10:30 PM</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN DESKTOP -->
+  <div class="max-w-5xl mx-auto px-4 mt-3 hidden md:block">
+    <nav id="desktopNav" class="flex gap-1.5 p-1 rounded-2xl shadow-inner">
+      <button type="button" id="deskTabTables" onclick="switchTab('tables')" data-tab="tables" class="tab-btn tab-active flex-1 py-2 px-3 rounded-xl font-extrabold text-xs shadow">🪑 Mesas</button>
+      <button type="button" onclick="switchTab('menu')" data-tab="menu" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs">🍔 Menú</button>
+      <button type="button" onclick="switchTab('cart')" data-tab="cart" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs">🛒 Pedido <span id="cartBadgeDesktop" class="text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span></button>
+      <button type="button" onclick="switchTab('account')" data-tab="account" class="tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs">🧾 Mi Cuenta <span id="deliveredBadgeDesktop" class="hidden ml-1 bg-[#2E7D32] text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span></button>
+    </nav>
+  </div>
+
+  <main class="max-w-5xl mx-auto px-4 py-4">
+    <section id="view-tables" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="text-lg font-black text-[#3E2723]">🪑 Selecciona tu Mesa</h2>
+          <p class="text-xs text-[#6E5C56]">Una vez que abras una mesa desde este dispositivo, quedará <strong>bloqueada exclusivamente para ti</strong> hasta que pagues la cuenta. Otros dispositivos no podrán seleccionarla.</p>
+        </div>
+      </div>
+      <div id="tablesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5"></div>
+    </section>
+
+    <section id="view-menu" class="hidden space-y-3">
+      <div id="menuTableBanner" class="bg-[#FFF8E1] border-2 border-[#FFC107] rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+        <div class="text-xs sm:text-sm font-black text-[#3E2723]">🪑 Pidiendo para: <span id="menuTableLabel">Sin mesa seleccionada</span></div>
+        <span id="menuLockNotice" class="hidden text-[11px] font-black bg-[#3E2723] text-[#FFD54F] px-3 py-1 rounded-xl">🔒 Mesa fijada hasta pagar</span>
+      </div>
+      <input type="text" id="searchInput" oninput="renderMenu()" placeholder="Buscar hamburguesa, alitas, bebidas..." class="w-full px-4 py-3 rounded-2xl border border-[#DFD3C3] bg-white text-sm outline-none" />
+      <div id="categoryTabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-2"></div>
+      <div id="menuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <section id="view-cart" class="hidden space-y-4">
+      <div id="cartEmptyState" class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC]">
+        <div class="text-5xl mb-3">🛒</div>
+        <h2 class="text-lg font-extrabold text-[#3E2723]">Tu carrito de esta ronda está vacío</h2>
+        <button type="button" onclick="switchTab('menu')" class="mt-4 bg-[#FFC107] text-[#3E2723] font-extrabold px-6 py-3 rounded-xl">Ver Menú</button>
+      </div>
+
+      <div id="cartContent" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC]">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b">
+            <h3 class="font-black text-[#3E2723] text-base">🪑 Pedido para <span id="cartTableName">Mesa</span></h3>
+            <span class="text-xs font-bold text-[#6E5C56]">Nueva ronda</span>
+          </div>
+          <div id="cartItemsList" class="divide-y divide-[#EFE7DC]"></div>
+          <div class="pt-3 mt-2 border-t space-y-1.5 text-sm">
+            <div class="flex justify-between text-[#5D4037] font-semibold"><span>Subtotal ronda</span><span id="summarySubtotal">$0.00</span></div>
+            <div id="summarySavingsRow" class="hidden justify-between text-[#2E7D32] font-extrabold text-xs bg-[#E8F5E9] px-2.5 py-1.5 rounded-xl border border-[#A5D6A7]"><span>🎉 Ahorro por oferta</span><span id="summarySavings">$0.00</span></div>
+            <div class="flex justify-between pt-2 border-t text-lg font-black text-[#3E2723]">
+              <span>Total de esta ronda</span>
+              <span id="summaryTotal">$0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-[#4E342E] mb-1">Nombre del cliente / grupo (opcional)</label>
+            <input type="text" id="custName" placeholder="Ej. Familia Pérez" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#4E342E] mb-1">Notas generales de la mesa (opcional)</label>
+            <input type="text" id="custNotes" placeholder="Ej. Traer servilletas extra" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-sm" />
+          </div>
+          <button type="button" id="btnPlaceTableOrder" onclick="placeTableOrder()" class="w-full bg-[#3E2723] text-[#FFD54F] font-extrabold text-base py-4 rounded-2xl shadow-lg active:scale-95 transition">✅ Enviar Pedido a Cocina</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-account" class="hidden space-y-4">
+      <div id="accountEmptyState" class="bg-white rounded-3xl p-8 text-center border border-[#EFE7DC]">
+        <div class="text-5xl mb-3">🧾</div>
+        <h2 class="text-lg font-extrabold text-[#3E2723]">No hay pedidos enviados aún en tu mesa</h2>
+        <button type="button" onclick="switchTab('menu')" class="mt-4 bg-[#FFC107] text-[#3E2723] font-extrabold px-6 py-3 rounded-xl">Ir al Menú</button>
+      </div>
+
+      <div id="accountContent" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-[#FFC107] flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase text-[#6E5C56]">Cuenta activa (bloqueada a este dispositivo)</div>
+            <h2 id="accTableTitle" class="text-xl font-black text-[#3E2723]">Mesa --</h2>
+            <p id="accCustomerName" class="text-xs font-bold text-[#6E5C56]">Cliente: --</p>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] font-extrabold uppercase text-[#6E5C56]">Total acumulado</div>
+            <div id="accTotalAmount" class="text-2xl font-black text-[#2E7D32]">$0.00</div>
+          </div>
+        </div>
+
+        <div id="billStatusBanner" class="hidden bg-[#E3F2FD] border-2 border-[#1565C0] rounded-2xl p-3.5 text-center space-y-1">
+          <div id="billStatusTitle" class="text-sm font-black text-[#0D47A1]">⏳ Cuenta solicitada</div>
+          <div id="billStatusSub" class="text-xs font-semibold text-[#1565C0]">Esperando confirmación del restaurante para liberar la mesa.</div>
+          <div id="billStatusClabe" class="hidden text-xs font-mono font-black text-[#0D47A1] bg-white rounded-xl py-1.5 px-3 inline-block mt-1"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="switchTab('menu')" class="flex-1 bg-[#FFC107] text-[#3E2723] font-black text-sm py-3 rounded-2xl shadow active:scale-95 transition">➕ Pedir algo más</button>
+          <button type="button" id="btnRequestBill" disabled onclick="openRequestBillModal()" class="flex-1 bg-gray-300 text-gray-600 font-black text-sm py-3 rounded-2xl shadow cursor-not-allowed opacity-80">🔒 Pedir cuenta</button>
+        </div>
+        <button type="button" onclick="openWaitGamesModal()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-xs py-2.5 rounded-2xl shadow active:scale-95 transition border border-[#FFC107]">🎮 Jugar mientras espero mi pedido</button>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#EFE7DC] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-[#EF6C00]">👨‍🍳 En preparación / Pendiente</h3>
+            <span id="accPendingCount" class="text-xs font-black bg-[#FFF3E0] text-[#EF6C00] px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="accPendingList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border-2 border-[#C8E6C9] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-[#2E7D32]">✅ Ya entregado en tu mesa</h3>
+            <span id="accDeliveredCount" class="text-xs font-black bg-[#E8F5E9] text-[#2E7D32] px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="accDeliveredList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-[#FFF8E1] border border-[#FFE082] rounded-2xl p-3.5 text-center text-xs font-bold text-[#5D4037]">
+          🔒 No podrás cambiar ni salir de esta mesa hasta que pagues la cuenta y el restaurante confirme y libere la mesa.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 mt-6 mb-4">
+    <div class="rounded-3xl px-5 py-5 text-center shadow-xl border-2">
+      <div id="footerBrandTitle" class="font-extrabold text-sm sm:text-base text-[#FFE066]">Hamburguesas y Alitas Angies</div>
+      <p class="text-[11px] font-semibold opacity-90 mt-1">Sistema de Mesas en Local</p>
+      <p class="text-[11px] font-semibold opacity-90 mt-2 pt-2 border-t border-white/20">© 2026 Axel Javier González Becerra. Todos los derechos reservados.</p>
+    </div>
+  </footer>
+
+  <!-- MODAL SOLICITAR CUENTA / MÉTODO DE PAGO -->
+  <div id="requestBillModal" class="hidden fixed inset-0 z-[120] bg-black/75 flex items-center justify-center p-4" onclick="if(event.target.id==='requestBillModal') closeRequestBillModal()">
+    <div class="bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-[#E6DDD2] pb-2.5">
+        <div>
+          <h3 class="text-lg font-black text-[#3E2723]">🧾 Solicitar Cuenta</h3>
+          <p id="billModalSubtitle" class="text-xs font-bold text-[#6E5C56]">Mesa -- • Total: $0.00</p>
+        </div>
+        <button type="button" onclick="closeRequestBillModal()" class="w-8 h-8 rounded-full bg-[#EFE7DC] text-[#3E2723] font-black">✕</button>
+      </div>
+
+      <div id="billSelectStep" class="space-y-3">
+        <div class="text-xs font-extrabold text-[#4E342E]">Elige cómo deseas pagar tu cuenta:</div>
+        <div class="grid grid-cols-1 gap-2.5">
+          <button type="button" id="btnChooseCash" onclick="chooseBillPaymentMethod('Efectivo')" class="w-full text-left bg-white hover:bg-[#FFF8E1] border-2 border-[#3E2723] rounded-2xl p-3.5 flex items-center justify-between shadow-sm active:scale-95 transition">
+            <div>
+              <div class="font-black text-sm text-[#3E2723]">💵 Efectivo</div>
+              <div class="text-[11px] font-semibold text-[#6E5C56]">Avisar a caja / mesero para cobrar en efectivo</div>
+            </div>
+            <span class="text-lg">👉</span>
+          </button>
+          <button type="button" id="btnChooseTransfer" onclick="chooseBillPaymentMethod('Transferencia')" class="w-full text-left bg-white hover:bg-[#E3F2FD] border-2 border-[#1565C0] rounded-2xl p-3.5 flex items-center justify-between shadow-sm active:scale-95 transition">
+            <div>
+              <div class="font-black text-sm text-[#0D47A1]">🏦 Transferencia</div>
+              <div class="text-[11px] font-semibold text-[#1565C0]">La mesa se libera solo cuando el restaurante confirme el pago</div>
+            </div>
+            <span class="text-lg">👉</span>
+          </button>
+          <button type="button" id="btnChooseCard" onclick="chooseBillPaymentMethod('Tarjeta')" class="hidden w-full text-left bg-white hover:bg-[#F3E5F5] border-2 border-[#6A1B9A] rounded-2xl p-3.5 flex items-center justify-between shadow-sm active:scale-95 transition">
+            <div>
+              <div class="font-black text-sm text-[#4A148C]">💳 Tarjeta</div>
+              <div class="text-[11px] font-semibold text-[#6A1B9A]">Solicitar terminal para pago con tarjeta</div>
+            </div>
+            <span class="text-lg">👉</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="billPendingConfirmStep" class="hidden space-y-3 text-center">
+        <div class="bg-[#FFF8E1] border-2 border-[#FFC107] rounded-2xl p-4 space-y-2">
+          <div class="text-3xl animate-pulse">⏳</div>
+          <div id="billPendingTitle" class="text-sm font-black text-[#3E2723]">Solicitud enviada al restaurante</div>
+          <p id="billPendingDesc" class="text-xs font-semibold text-[#5D4037]">Esperando que el restaurante confirme tu pago para liberar la mesa.</p>
+          <div id="billClabeBox" class="hidden bg-white border border-[#90CAF9] rounded-xl p-2.5 text-xs font-mono font-black text-[#0D47A1] select-all"></div>
+        </div>
+        <button type="button" onclick="closeRequestBillModal()" class="w-full bg-[#3E2723] text-[#FFD54F] font-black text-sm py-3 rounded-2xl">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVEGACIÓN MÓVIL -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 border-t-4 flex gap-1.5 z-40 px-2.5 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.2)]">
+    <button type="button" id="mobTabTables" onclick="switchTab('tables')" data-tab="tables" class="mob-tab-btn tab-active flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-extrabold text-xs"><span class="text-xl leading-none">🪑</span><span>Mesas</span></button>
+    <button type="button" onclick="switchTab('menu')" data-tab="menu" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-bold text-xs"><span class="text-xl leading-none">🍔</span><span>Menú</span></button>
+    <button type="button" onclick="switchTab('cart')" data-tab="cart" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-bold text-xs relative"><span class="text-xl leading-none">🛒</span><span>Pedido</span><span id="cartBadgeMobile" class="absolute top-1 right-[18%] text-[10px] font-black min-w-[20px] h-[20px] flex items-center justify-center px-1 rounded-full shadow">0</span></button>
+    <button type="button" onclick="switchTab('account')" data-tab="account" class="mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-bold text-xs relative"><span class="text-xl leading-none">🧾</span><span>Cuenta</span><span id="deliveredBadgeMobile" class="hidden absolute top-1 right-[16%] bg-[#2E7D32] text-white text-[10px] font-black min-w-[20px] h-[20px] flex items-center justify-center px-1 rounded-full shadow">0</span></button>
+  </nav>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcojIC8ue3JgJ1diZD5VIIhVo5xLmuiTA",
+      authDomain: "hamburguesas-y-alitas-angies.firebaseapp.com",
+      databaseURL: "https://hamburguesas-y-alitas-angies-default-rtdb.firebaseio.com",
+      projectId: "hamburguesas-y-alitas-angies",
+      storageBucket: "hamburguesas-y-alitas-angies.firebasestorage.app",
+      messagingSenderId: "897218096689",
+      appId: "1:897218096689:web:d8378d59ffbfdbf7c2af10",
+      measurementId: "G-ZJ6DX7VBFG"
+    };
+
+    let deviceId = localStorage.getItem("angies_device_id");
+    if (!deviceId) {
+      deviceId = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("angies_device_id", deviceId);
+    }
+
+    let db = null, useFirebase = false;
+    let totalTablesCount = 8;
+    let bizConfig = {
+      title: "Hamburguesas y Alitas Angies",
+      address: "Calle Alameda 339, Colonia El Calvario, Puerto Vallarta, Jalisco",
+      hours: "5:30 PM - 10:30 PM",
+      clabe: "",
+      paymentMethods: { cash: true, transfer: true, card: false }
+    };
+    let menuItems = [], selectedCategory = "Todo";
+    let tablesMap = {};
+    let tableOrders = [];
+    let cart = JSON.parse(localStorage.getItem("angies_mesa_cart") || "[]");
+    let myTableNumber = Number(localStorage.getItem("angies_my_table_num") || "0");
+    let myTableSessionId = localStorage.getItem("angies_my_table_session") || "";
+    let myTableOrdersUnsub = null;
+    let alertedReadyOrderIds = new Set();
+    let readyAlertCtx = null;
+    let readyAlarmInterval = null;
+
+    // CHICHARRITA DE BLOQUEO GPS (FUERA DEL LOCAL)
+    let buzzerCtx = null;
+    let buzzerInterval = null;
+    let isNearStoreVerified = false;
+
+    function playSingleChicharraBuzz() {
+      try {
+        if ("vibrate" in navigator) navigator.vibrate([350, 80, 350, 80, 350]);
+        if (!buzzerCtx) buzzerCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (buzzerCtx.state === "suspended") buzzerCtx.resume().catch(() => {});
+        const now = buzzerCtx.currentTime;
+        const osc = buzzerCtx.createOscillator();
+        const lfo = buzzerCtx.createOscillator();
+        const lfoGain = buzzerCtx.createGain();
+        const gain = buzzerCtx.createGain();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(195, now);
+
+        lfo.type = "square";
+        lfo.frequency.setValueAtTime(36, now);
+        lfoGain.gain.setValueAtTime(42, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.75, now + 0.03);
+        gain.gain.setValueAtTime(0.75, now + 0.62);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+        osc.connect(gain);
+        gain.connect(buzzerCtx.destination);
+        osc.start(now); lfo.start(now);
+        osc.stop(now + 0.74); lfo.stop(now + 0.74);
+      } catch (_) {}
+    }
+
+    function startChicharraAlarm() {
+      stopChicharraAlarm();
+      playSingleChicharraBuzz();
+      buzzerInterval = setInterval(playSingleChicharraBuzz, 950);
+      document.getElementById("btnGateStopBuzzer")?.classList.remove("hidden");
+      document.getElementById("gpsGateCard")?.classList.add("chicharra-shake");
+    }
+
+    window.stopChicharraAlarm = function() {
+      if (buzzerInterval) { clearInterval(buzzerInterval); buzzerInterval = null; }
+      document.getElementById("btnGateStopBuzzer")?.classList.add("hidden");
+      document.getElementById("gpsGateCard")?.classList.remove("chicharra-shake");
+      try { if ("vibrate" in navigator) navigator.vibrate(0); } catch (_) {}
+    };
+
+    function playSingleLoudAlarmBurst() {
+      try {
+        if ("vibrate" in navigator) navigator.vibrate([700, 120, 700, 120, 700]);
+        if (!readyAlertCtx) readyAlertCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (readyAlertCtx.state === "suspended") readyAlertCtx.resume().catch(() => {});
+        const ctx = readyAlertCtx;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(1.0, ctx.currentTime);
+        master.connect(ctx.destination);
+        const now = ctx.currentTime;
+        const osc1 = ctx.createOscillator(), osc2 = ctx.createOscillator();
+        const g1 = ctx.createGain(), g2 = ctx.createGain();
+        osc1.type = "sawtooth"; osc2.type = "square";
+        osc1.frequency.setValueAtTime(523.25, now);
+        osc1.frequency.setValueAtTime(659.25, now + 0.16);
+        osc1.frequency.setValueAtTime(783.99, now + 0.32);
+        osc1.frequency.setValueAtTime(1046.5, now + 0.48);
+        osc1.frequency.setValueAtTime(783.99, now + 0.68);
+        osc1.frequency.setValueAtTime(1046.5, now + 0.84);
+        osc2.frequency.setValueAtTime(1050, now);
+        osc2.frequency.setValueAtTime(1400, now + 0.25);
+        osc2.frequency.setValueAtTime(1050, now + 0.50);
+        osc2.frequency.setValueAtTime(1400, now + 0.75);
+        g1.gain.setValueAtTime(0.85, now); g1.gain.setValueAtTime(0.85, now + 1.05); g1.gain.exponentialRampToValueAtTime(0.01, now + 1.18);
+        g2.gain.setValueAtTime(0.65, now); g2.gain.setValueAtTime(0.65, now + 1.05); g2.gain.exponentialRampToValueAtTime(0.01, now + 1.18);
+        osc1.connect(g1); g1.connect(master); osc2.connect(g2); g2.connect(master);
+        osc1.start(now); osc2.start(now); osc1.stop(now + 1.2); osc2.stop(now + 1.2);
+      } catch (_) {}
+    }
+
+    function playTableReadySound() {
+      stopTableReadySound();
+      playSingleLoudAlarmBurst();
+      readyAlarmInterval = setInterval(playSingleLoudAlarmBurst, 1350);
+    }
+    function stopTableReadySound() {
+      if (readyAlarmInterval) { clearInterval(readyAlarmInterval); readyAlarmInterval = null; }
+      try { if ("vibrate" in navigator) navigator.vibrate(0); } catch (_) {}
+    }
+    window.dismissTableReadyAlert = function() {
+      stopTableReadySound();
+      const b = document.getElementById("tableReadyAlertBanner");
+      if (b) { b.classList.add("hidden"); b.style.display = "none"; }
+    };
+
+    let jengaRows = [], jengaScore = 0, jengaOver = false, jengaShake = 0;
+    let tttCells = Array(9).fill(""), tttGameOver = false;
+    let waitGamesFullscreen = false;
+
+    window.toggleWaitGamesFullscreen = function() {
+      const card = document.getElementById("waitGamesCard");
+      const btn = document.getElementById("btnWaitGamesFullscreen");
+      if (!card) return;
+      waitGamesFullscreen = !waitGamesFullscreen;
+      if (waitGamesFullscreen) {
+        card.className = "bg-[#FAF6F0] border-2 border-[#FFC107] rounded-none p-3 sm:p-5 w-screen h-[100dvh] max-w-none max-h-none shadow-2xl space-y-3 overflow-y-auto flex flex-col transition-all duration-200";
+        if (btn) btn.textContent = "🗗 Salir pantalla completa";
+      } else {
+        card.className = "bg-[#FAF6F0] border-4 border-[#FFC107] rounded-3xl p-3 sm:p-4 max-w-lg w-full shadow-2xl space-y-2.5 max-h-[86vh] overflow-y-auto flex flex-col transition-all duration-200";
+        if (btn) btn.textContent = "⛶ Pantalla completa";
+      }
+    };
+    window.openWaitGamesModal = function() {
+      document.getElementById("waitGamesModal")?.classList.remove("hidden");
+      if (!jengaRows.length) initJengaTower();
+      renderTttBoard();
+    };
+    function stopAllWaitGames() {
+      stopTetrisGame(); stopSnakeGame(); stopDinoGame(); stopPacmanGame();
+      stopDucksGame(); stopPongGame(); stopBreakoutGame(); stopFlappyGame(); stopSpaceGame(); stopMoleGame(); stopAvioncitosGame();
+    }
+    window.closeWaitGamesModal = function() { stopAllWaitGames(); document.getElementById("waitGamesModal")?.classList.add("hidden"); };
+    window.switchWaitGame = function(game) {
+      stopAllWaitGames();
+      const panels = {
+        jenga: "gameJengaPanel", ttt: "gameTttPanel", tetris: "gameTetrisPanel", snake: "gameSnakePanel",
+        dino: "gameDinoPanel", pacman: "gamePacmanPanel", ducks: "gameDucksPanel", memory: "gameMemoryPanel",
+        pong: "gamePongPanel", breakout: "gameBreakoutPanel", flappy: "gameFlappyPanel", space: "gameSpacePanel",
+        mole: "gameMolePanel", trivia: "gameTriviaPanel",
+        hangman: "gameHangmanPanel", avioncitos: "gameAvioncitosPanel", reaction: "gameReactionPanel", rps: "gameRpsPanel"
+      };
+      Object.entries(panels).forEach(([k, id]) => document.getElementById(id)?.classList.toggle("hidden", k !== game));
+      const sel = document.getElementById("gameSelectorList");
+      if (sel && sel.value !== game) sel.value = game;
+      if (game === "jenga" && !jengaRows.length) initJengaTower();
+      if (game === "memory" && !memCards.length) startMemoryGame();
+      if (game === "trivia" && !triviaDeck.length) startTriviaGame();
+      if (game === "hangman" && !hangWord) startHangmanGame();
+      if (game === "avioncitos" && !avionTimer) startAvioncitosGame();
+    };
+
+    function initJengaTower() {
+      jengaRows = Array.from({ length: 8 }, () => [true, true, true]);
+      jengaScore = 0; jengaOver = false; jengaShake = 0;
+      const sc = document.getElementById("jengaScore"); if (sc) sc.textContent = "0";
+      const st = document.getElementById("jengaStatus"); if (st) st.textContent = "🪵 Toca un bloque para sacarlo";
+      drawJengaTower();
+    }
+    function drawJengaTower() {
+      const cv = document.getElementById("jengaCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "#FFF8E1"; ctx.fillRect(0, 0, cv.width, cv.height);
+      const offsetX = jengaShake ? Math.sin(Date.now() * 0.08) * jengaShake : 0;
+      const startX = 48 + offsetX, blockW = 72, gap = 4, blockH = 26, baseY = 250;
+      jengaRows.forEach((row, rIdx) => {
+        const y = baseY - rIdx * (blockH + 4);
+        for (let c = 0; c < 3; c++) {
+          if (!row[c]) continue;
+          const x = startX + c * (blockW + gap);
+          ctx.fillStyle = (rIdx + c) % 2 === 0 ? "#D7A86E" : "#C68B59";
+          ctx.fillRect(x, y, blockW, blockH);
+          ctx.strokeStyle = "#6D4C41"; ctx.lineWidth = 2; ctx.strokeRect(x, y, blockW, blockH);
+        }
+      });
+      if (jengaOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.68)"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = "#FFD54F"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("💥 ¡SE CAYÓ LA TORRE!", cv.width / 2, cv.height / 2 - 8);
+        ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 15px sans-serif";
+        ctx.fillText(`Bloques sacados: ${jengaScore}`, cv.width / 2, cv.height / 2 + 22);
+      }
+    }
+    window.startJengaGame = function() { initJengaTower(); };
+    window.handleJengaClick = function(ev) {
+      if (jengaOver) { initJengaTower(); return; }
+      const cv = document.getElementById("jengaCanvas"); if (!cv) return;
+      const rect = cv.getBoundingClientRect();
+      const x = (ev.clientX - rect.left) * (cv.width / rect.width);
+      const y = (ev.clientY - rect.top) * (cv.height / rect.height);
+      const startX = 48, blockW = 72, gap = 4, blockH = 26, baseY = 250;
+      for (let r = 0; r < jengaRows.length - 1; r++) {
+        const by = baseY - r * (blockH + 4);
+        if (y >= by && y <= by + blockH) {
+          for (let c = 0; c < 3; c++) {
+            const bx = startX + c * (blockW + gap);
+            if (x >= bx && x <= bx + blockW && jengaRows[r][c]) {
+              if (jengaRows[r].filter(Boolean).length <= 1) {
+                jengaOver = true; jengaShake = 10; drawJengaTower();
+                const st = document.getElementById("jengaStatus"); if (st) st.textContent = "💥 ¡Perdiste! Toca para reiniciar";
+                return;
+              }
+              jengaRows[r][c] = false; jengaScore++;
+              const sc = document.getElementById("jengaScore"); if (sc) sc.textContent = String(jengaScore);
+              if (jengaScore % 3 === 0) jengaRows.push([true, true, true]);
+              if (Math.random() < 0.14) {
+                jengaOver = true; jengaShake = 12; drawJengaTower();
+                const st = document.getElementById("jengaStatus"); if (st) st.textContent = "💥 ¡La torre perdió el equilibrio!";
+                return;
+              }
+              jengaShake = 3; drawJengaTower();
+              setTimeout(() => { jengaShake = 0; drawJengaTower(); }, 120);
+              return;
+            }
+          }
+        }
+      }
+    };
+    window.jengaPullSafe = function() {
+      if (jengaOver) { initJengaTower(); return; }
+      for (let r = 0; r < jengaRows.length - 1; r++) {
+        if (jengaRows[r].filter(Boolean).length >= 2) {
+          const c = jengaRows[r][1] ? 1 : jengaRows[r].findIndex(Boolean);
+          if (c >= 0) {
+            jengaRows[r][c] = false; jengaScore++;
+            const sc = document.getElementById("jengaScore"); if (sc) sc.textContent = String(jengaScore);
+            if (jengaScore % 3 === 0) jengaRows.push([true, true, true]);
+            drawJengaTower(); return;
+          }
+        }
+      }
+    };
+
+    let tetrisTimer = null, tetrisGrid = [], tetrisPiece = null, tetrisLines = 0;
+    const T_COLS = 10, T_ROWS = 14, T_CELL = 22;
+    const T_SHAPES = [[[1,1,1,1]], [[1,1],[1,1]], [[0,1,0],[1,1,1]], [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]]];
+    const T_COLORS = ["#FFC107","#4CAF50","#2196F3","#FF5722","#9C27B0","#00BCD4","#E91E63"];
+    function stopTetrisGame() { if (tetrisTimer) { clearInterval(tetrisTimer); tetrisTimer = null; } }
+    function newTetrisPiece() { const i = Math.floor(Math.random() * T_SHAPES.length); return { m: T_SHAPES[i].map(r => [...r]), c: T_COLORS[i], x: 3, y: 0 }; }
+    function tetrisCollide(p, nx, ny, nm) {
+      const m = nm || p.m;
+      for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) {
+        if (!m[r][c]) continue;
+        const x = nx + c, y = ny + r;
+        if (x < 0 || x >= T_COLS || y >= T_ROWS) return true;
+        if (y >= 0 && tetrisGrid[y][x]) return true;
+      }
+      return false;
+    }
+    function drawTetris() {
+      const cv = document.getElementById("tetrisCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#1B1B1B"; ctx.fillRect(0, 0, cv.width, cv.height);
+      for (let r = 0; r < T_ROWS; r++) for (let c = 0; c < T_COLS; c++) if (tetrisGrid[r][c]) { ctx.fillStyle = tetrisGrid[r][c]; ctx.fillRect(c*T_CELL+1, r*T_CELL+1, T_CELL-2, T_CELL-2); }
+      if (tetrisPiece) { ctx.fillStyle = tetrisPiece.c; tetrisPiece.m.forEach((row, r) => row.forEach((v, c) => { if (v) ctx.fillRect((tetrisPiece.x+c)*T_CELL+1, (tetrisPiece.y+r)*T_CELL+1, T_CELL-2, T_CELL-2); })); }
+    }
+    window.startTetrisGame = function() { stopTetrisGame(); tetrisGrid = Array.from({ length: T_ROWS }, () => Array(T_COLS).fill(null)); tetrisLines = 0; document.getElementById("tetrisScore").textContent = "0"; tetrisPiece = newTetrisPiece(); drawTetris(); tetrisTimer = setInterval(() => window.tetrisDrop(), 500); };
+    window.tetrisMove = function(dx) { if (tetrisPiece && !tetrisCollide(tetrisPiece, tetrisPiece.x + dx, tetrisPiece.y)) { tetrisPiece.x += dx; drawTetris(); } };
+    window.tetrisRotate = function() { if (!tetrisPiece) return; const rot = tetrisPiece.m[0].map((_, i) => tetrisPiece.m.map(r => r[i]).reverse()); if (!tetrisCollide(tetrisPiece, tetrisPiece.x, tetrisPiece.y, rot)) { tetrisPiece.m = rot; drawTetris(); } };
+    window.tetrisDrop = function() {
+      if (!tetrisPiece) return;
+      if (!tetrisCollide(tetrisPiece, tetrisPiece.x, tetrisPiece.y + 1)) { tetrisPiece.y++; drawTetris(); return; }
+      tetrisPiece.m.forEach((row, r) => row.forEach((v, c) => { if (v && tetrisPiece.y + r >= 0) tetrisGrid[tetrisPiece.y+r][tetrisPiece.x+c] = tetrisPiece.c; }));
+      for (let r = T_ROWS - 1; r >= 0; r--) if (tetrisGrid[r].every(Boolean)) { tetrisGrid.splice(r, 1); tetrisGrid.unshift(Array(T_COLS).fill(null)); tetrisLines++; r++; }
+      document.getElementById("tetrisScore").textContent = String(tetrisLines);
+      tetrisPiece = newTetrisPiece();
+      if (tetrisCollide(tetrisPiece, tetrisPiece.x, tetrisPiece.y)) { stopTetrisGame(); showToast("🧱 Juego terminado"); }
+      drawTetris();
+    };
+
+    let snakeTimer = null, snakeBody = [], snakeDir = {x:1,y:0}, snakeFood = {x:5,y:5}, snakeScore = 0;
+    const S_SIZE = 12, S_CELL = 22;
+    function stopSnakeGame() { if (snakeTimer) { clearInterval(snakeTimer); snakeTimer = null; } }
+    function drawSnake() {
+      const cv = document.getElementById("snakeCanvas"); if (!cv) return;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#1B3A26"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "#FF5252"; ctx.fillRect(snakeFood.x*S_CELL+2, snakeFood.y*S_CELL+2, S_CELL-4, S_CELL-4);
+      snakeBody.forEach((seg, i) => { ctx.fillStyle = i === 0 ? "#FFD54F" : "#66BB6A"; ctx.fillRect(seg.x*S_CELL+1, seg.y*S_CELL+1, S_CELL-2, S_CELL-2); });
+    }
+    window.snakeSetDir = function(dx, dy) { if (dx !== -snakeDir.x || dy !== -snakeDir.y) snakeDir = {x:dx, y:dy}; };
+    window.startSnakeGame = function() {
+      stopSnakeGame(); snakeBody = [{x:5,y:6},{x:4,y:6},{x:3,y:6}]; snakeDir = {x:1,y:0}; snakeScore = 0; snakeFood = {x:8,y:6}; document.getElementById("snakeScore").textContent = "0"; drawSnake();
+      snakeTimer = setInterval(() => {
+        const head = { x: snakeBody[0].x + snakeDir.x, y: snakeBody[0].y + snakeDir.y };
+        if (head.x < 0 || head.x >= S_SIZE || head.y < 0 || head.y >= S_SIZE || snakeBody.some(s => s.x === head.x && s.y === head.y)) { stopSnakeGame(); showToast(`🐍 Fin del juego: ${snakeScore} pts`); return; }
+        snakeBody.unshift(head);
+        if (head.x === snakeFood.x && head.y === snakeFood.y) { snakeScore++; document.getElementById("snakeScore").textContent = String(snakeScore); snakeFood = { x: Math.floor(Math.random()*S_SIZE), y: Math.floor(Math.random()*S_SIZE) }; } else { snakeBody.pop(); }
+        drawSnake();
+      }, 170);
+    };
+
+    let dinoTimer = null, dinoY = 175, dinoVy = 0, dinoObsX = 440, dinoScore = 0, dinoRunning = false;
+    function stopDinoGame() { if (dinoTimer) { clearInterval(dinoTimer); dinoTimer = null; } dinoRunning = false; }
+    window.dinoJump = function() { if (dinoRunning && dinoY >= 172) dinoVy = -13.5; };
+    window.startDinoGame = function() {
+      stopDinoGame(); dinoY = 175; dinoVy = 0; dinoObsX = 440; dinoScore = 0; dinoRunning = true; document.getElementById("dinoScore").textContent = "0";
+      const cv = document.getElementById("dinoCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      dinoTimer = setInterval(() => {
+        dinoVy += 0.85; dinoY += dinoVy; if (dinoY > 175) { dinoY = 175; dinoVy = 0; }
+        dinoObsX -= 6; if (dinoObsX < -25) { dinoObsX = cv.width + Math.floor(Math.random()*80); dinoScore++; document.getElementById("dinoScore").textContent = String(dinoScore); }
+        ctx.fillStyle = "#F7F7F7"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = "#535353"; ctx.fillRect(0, 200, cv.width, 3);
+        ctx.font = "30px sans-serif"; ctx.save(); ctx.translate(70, dinoY + 22); ctx.scale(-1, 1); ctx.fillText("🦖", 0, 0); ctx.restore(); ctx.fillText("🌵", dinoObsX, 196);
+        if (dinoObsX < 70 && dinoObsX > 36 && dinoY > 154) { stopDinoGame(); ctx.fillStyle = "#D32F2F"; ctx.font = "bold 20px sans-serif"; ctx.fillText("GAME OVER", 160, 110); }
+      }, 30);
+    };
+
+    const PAC_MAP = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1],[1,2,2,2,2,2,1,2,2,2,2,2,1],[1,2,1,1,2,2,1,2,2,1,1,2,1],[1,2,2,2,2,2,2,2,2,2,2,2,1],
+      [1,2,1,2,1,1,1,1,1,2,1,2,1],[1,2,2,2,2,2,0,2,2,2,2,2,1],[1,1,1,2,1,0,0,0,1,2,1,1,1],[1,2,2,2,2,2,2,2,2,2,2,2,1],
+      [1,2,1,1,2,1,1,1,2,1,1,2,1],[1,2,2,2,2,2,1,2,2,2,2,2,1],[1,2,1,2,1,2,2,2,1,2,1,2,1],[1,2,2,2,2,2,2,2,2,2,2,2,1],[1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+    let pacTimer = null, pacGrid = [], pac = {x:1,y:1,dx:1,dy:0}, pacGhost = {x:6,y:6,dx:1,dy:0}, pacScore = 0, pacLives = 3;
+    const P_CELL = 24;
+    function stopPacmanGame() { if (pacTimer) { clearInterval(pacTimer); pacTimer = null; } }
+    window.pacSetDir = function(dx, dy) { pac.dx = dx; pac.dy = dy; };
+    function drawPacman() {
+      const cv = document.getElementById("pacCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height);
+      for (let r = 0; r < pacGrid.length; r++) for (let c = 0; c < pacGrid[r].length; c++) {
+        if (pacGrid[r][c] === 1) { ctx.fillStyle = "#1D4ED8"; ctx.fillRect(c*P_CELL+1, r*P_CELL+1, P_CELL-2, P_CELL-2); }
+        else if (pacGrid[r][c] === 2) { ctx.fillStyle = "#FDE68A"; ctx.beginPath(); ctx.arc(c*P_CELL+P_CELL/2, r*P_CELL+P_CELL/2, 3, 0, Math.PI*2); ctx.fill(); }
+      }
+      ctx.fillStyle = "#FACC15"; ctx.beginPath();
+      const ang = pac.dx === -1 ? Math.PI : pac.dy === -1 ? -Math.PI/2 : pac.dy === 1 ? Math.PI/2 : 0;
+      ctx.arc(pac.x*P_CELL+P_CELL/2, pac.y*P_CELL+P_CELL/2, 9.5, ang+0.4, ang+Math.PI*2-0.4); ctx.lineTo(pac.x*P_CELL+P_CELL/2, pac.y*P_CELL+P_CELL/2); ctx.fill();
+      ctx.font = "18px sans-serif"; ctx.fillText("👻", pacGhost.x*P_CELL+2, pacGhost.y*P_CELL+19);
+    }
+    window.startPacmanGame = function() {
+      stopPacmanGame(); pacGrid = PAC_MAP.map(r => [...r]); pac = {x:1,y:1,dx:1,dy:0}; pacGhost = {x:6,y:6,dx:1,dy:0}; pacScore = 0; pacLives = 3;
+      document.getElementById("pacScore").textContent = "0"; document.getElementById("pacLives").textContent = "3"; drawPacman();
+      pacTimer = setInterval(() => {
+        const nx = pac.x + pac.dx, ny = pac.y + pac.dy;
+        if (pacGrid[ny] && pacGrid[ny][nx] !== 1) { pac.x = nx; pac.y = ny; }
+        if (pacGrid[pac.y][pac.x] === 2) { pacGrid[pac.y][pac.x] = 0; pacScore += 10; document.getElementById("pacScore").textContent = String(pacScore); }
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy]) => pacGrid[pacGhost.y+dy] && pacGrid[pacGhost.y+dy][pacGhost.x+dx] !== 1);
+        if (dirs.length) { const [gx, gy] = dirs[Math.floor(Math.random()*dirs.length)]; pacGhost.x += gx; pacGhost.y += gy; }
+        if (pac.x === pacGhost.x && pac.y === pacGhost.y) { pacLives--; document.getElementById("pacLives").textContent = String(pacLives); pac.x = 1; pac.y = 1; if (pacLives <= 0) { stopPacmanGame(); showToast("🟡 Game Over Pac-Man"); return; } }
+        if (!pacGrid.some(r => r.includes(2))) { stopPacmanGame(); showToast("🎉 ¡Ganaste Pac-Man!"); return; }
+        drawPacman();
+      }, 240);
+    };
+
+    let ducksTimer = null, ducksSpawnTimer = null, duckScore = 0, duckTimeLeft = 30;
+    function stopDucksGame() { if (ducksTimer) { clearInterval(ducksTimer); ducksTimer = null; } if (ducksSpawnTimer) { clearInterval(ducksSpawnTimer); ducksSpawnTimer = null; } }
+    window.startDucksGame = function() {
+      stopDucksGame(); const arena = document.getElementById("ducksArena"); if (!arena) return; arena.innerHTML = ""; duckScore = 0; duckTimeLeft = 30;
+      document.getElementById("duckScore").textContent = "0"; document.getElementById("duckTime").textContent = "30s";
+      ducksSpawnTimer = setInterval(() => {
+        const d = document.createElement("button"); d.type = "button"; const fromLeft = Math.random() > 0.5;
+        d.textContent = "🦆"; d.className = "absolute text-5xl leading-none select-none cursor-crosshair transition-all duration-[1800ms] ease-linear active:scale-150";
+        d.style.top = (15 + Math.floor(Math.random() * Math.max(40, arena.clientHeight - 95))) + "px";
+        d.style.left = fromLeft ? "-50px" : (arena.clientWidth + 10) + "px";
+        if (fromLeft) d.style.transform = "scaleX(-1)";
+        d.onclick = () => { duckScore++; document.getElementById("duckScore").textContent = String(duckScore); d.textContent = "💥"; d.disabled = true; setTimeout(() => d.remove(), 220); };
+        arena.appendChild(d); requestAnimationFrame(() => { d.style.left = fromLeft ? (arena.clientWidth + 50) + "px" : "-60px"; }); setTimeout(() => d.remove(), 1900);
+      }, 750);
+      ducksTimer = setInterval(() => { duckTimeLeft--; document.getElementById("duckTime").textContent = duckTimeLeft + "s"; if (duckTimeLeft <= 0) { stopDucksGame(); arena.innerHTML = `<div class="absolute inset-0 flex items-center justify-center font-black text-base text-[#0D47A1]">🎯 ¡Cazaste ${duckScore} patos!</div>`; } }, 1000);
+    };
+
+    const MEM_ICONS = ["🍔","🍟","🍗","🥤","🌮","🍕","🌭","🍩"];
+    let memCards = [], memFlipped = [], memMatched = 0, memMoves = 0, memLock = false;
+    window.startMemoryGame = function() { memCards = [...MEM_ICONS, ...MEM_ICONS].sort(() => Math.random() - 0.5).map((icon, idx) => ({ id: idx, icon, open: false, done: false })); memFlipped = []; memMatched = 0; memMoves = 0; memLock = false; document.getElementById("memPairs").textContent = "0/8"; document.getElementById("memMoves").textContent = "0"; renderMemoryBoard(); };
+    function renderMemoryBoard() { const board = document.getElementById("memBoard"); if (!board) return; board.innerHTML = memCards.map((c, i) => `<button type="button" onclick="flipMemCard(${i})" class="h-16 rounded-xl border-2 text-3xl font-black flex items-center justify-center transition ${c.open || c.done ? 'bg-[#FFF8E1] border-[#FFC107]' : 'bg-[#3E2723] text-[#FFD54F] border-[#3E2723]'}">${c.open || c.done ? c.icon : '❓'}</button>`).join(""); }
+    window.flipMemCard = function(i) {
+      if (memLock || memCards[i].open || memCards[i].done) return; memCards[i].open = true; memFlipped.push(i); renderMemoryBoard();
+      if (memFlipped.length === 2) { memMoves++; document.getElementById("memMoves").textContent = String(memMoves); const [a, b] = memFlipped;
+        if (memCards[a].icon === memCards[b].icon) { memCards[a].done = memCards[b].done = true; memFlipped = []; memMatched++; document.getElementById("memPairs").textContent = `${memMatched}/8`; if (memMatched === 8) showToast("🎉 ¡Completaste Memoria!"); renderMemoryBoard(); }
+        else { memLock = true; setTimeout(() => { memCards[a].open = memCards[b].open = false; memFlipped = []; memLock = false; renderMemoryBoard(); }, 650); }
+      }
+    };
+
+    let pongTimer = null, pongPY = 90, pongCY = 90, pongBall = {x:210,y:120,vx:3.6,vy:2.6}, pongPS = 0, pongCS = 0;
+    function stopPongGame() { if (pongTimer) { clearInterval(pongTimer); pongTimer = null; } }
+    window.pongMove = function(dy) { pongPY = Math.max(0, Math.min(176, pongPY + dy)); };
+    window.startPongGame = function() {
+      stopPongGame(); pongPY = 90; pongCY = 90; pongBall = {x:210,y:120,vx:3.6,vy:2.6}; pongPS = 0; pongCS = 0; document.getElementById("pongPlayerScore").textContent = "0"; document.getElementById("pongCpuScore").textContent = "0";
+      const cv = document.getElementById("pongCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      pongTimer = setInterval(() => {
+        pongBall.x += pongBall.vx; pongBall.y += pongBall.vy; if (pongBall.y < 8 || pongBall.y > 232) pongBall.vy *= -1;
+        if (pongCY + 32 < pongBall.y) pongCY += 2.5; else pongCY -= 2.5;
+        if (pongBall.x < 22 && pongBall.y > pongPY && pongBall.y < pongPY + 64) pongBall.vx = Math.abs(pongBall.vx);
+        if (pongBall.x > 398 && pongBall.y > pongCY && pongBall.y < pongCY + 64) pongBall.vx = -Math.abs(pongBall.vx);
+        if (pongBall.x < 0) { pongCS++; document.getElementById("pongCpuScore").textContent = String(pongCS); pongBall = {x:210,y:120,vx:3.6,vy:2.6}; }
+        if (pongBall.x > 420) { pongPS++; document.getElementById("pongPlayerScore").textContent = String(pongPS); pongBall = {x:210,y:120,vx:-3.6,vy:2.6}; }
+        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, 420, 240); ctx.fillStyle = "#FFC107"; ctx.fillRect(10, pongPY, 10, 64); ctx.fillStyle = "#EF4444"; ctx.fillRect(400, pongCY, 10, 64); ctx.fillStyle = "#FFF"; ctx.beginPath(); ctx.arc(pongBall.x, pongBall.y, 7, 0, Math.PI*2); ctx.fill();
+      }, 25);
+    };
+
+    let brkTimer = null, brkPadX = 165, brkBall = {x:210,y:210,vx:3.4,vy:-3.4}, brkBricks = [], brkScore = 0;
+    function stopBreakoutGame() { if (brkTimer) { clearInterval(brkTimer); brkTimer = null; } }
+    window.brkMove = function(dx) { brkPadX = Math.max(0, Math.min(330, brkPadX + dx)); };
+    window.startBreakoutGame = function() {
+      stopBreakoutGame(); brkPadX = 165; brkBall = {x:210,y:210,vx:3.4,vy:-3.4}; brkScore = 0; brkBricks = [];
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) brkBricks.push({x: 16 + c*66, y: 20 + r*22, w: 60, h: 16, alive: true, c: ["#EF4444","#F59E0B","#10B981"][r]});
+      document.getElementById("brkScore").textContent = "0"; const cv = document.getElementById("brkCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      brkTimer = setInterval(() => {
+        brkBall.x += brkBall.vx; brkBall.y += brkBall.vy; if (brkBall.x < 8 || brkBall.x > 412) brkBall.vx *= -1; if (brkBall.y < 8) brkBall.vy *= -1;
+        if (brkBall.y > 234 && brkBall.x > brkPadX && brkBall.x < brkPadX + 90) brkBall.vy = -Math.abs(brkBall.vy);
+        brkBricks.forEach(b => { if (b.alive && brkBall.x > b.x && brkBall.x < b.x+b.w && brkBall.y > b.y && brkBall.y < b.y+b.h) { b.alive = false; brkBall.vy *= -1; brkScore += 10; document.getElementById("brkScore").textContent = String(brkScore); } });
+        if (brkBall.y > 260) { stopBreakoutGame(); showToast("🧱 Fin de Breakout"); return; }
+        if (!brkBricks.some(b => b.alive)) { stopBreakoutGame(); showToast("🎉 ¡Ganaste Breakout!"); return; }
+        ctx.fillStyle = "#1F2937"; ctx.fillRect(0, 0, 420, 260); brkBricks.forEach(b => { if (b.alive) { ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h); } }); ctx.fillStyle = "#FFC107"; ctx.fillRect(brkPadX, 238, 90, 12); ctx.fillStyle = "#FFF"; ctx.beginPath(); ctx.arc(brkBall.x, brkBall.y, 7, 0, Math.PI*2); ctx.fill();
+      }, 25);
+    };
+
+    let flappyTimer = null, flappyY = 120, flappyVy = 0, flappyPipeX = 380, flappyGapY = 70, flappyScore = 0, flappyRun = false;
+    function stopFlappyGame() { if (flappyTimer) { clearInterval(flappyTimer); flappyTimer = null; } flappyRun = false; }
+    window.flappyJump = function() { if (flappyRun) flappyVy = -6.8; };
+    window.startFlappyGame = function() {
+      stopFlappyGame(); flappyY = 120; flappyVy = 0; flappyPipeX = 380; flappyGapY = 70; flappyScore = 0; flappyRun = true; document.getElementById("flappyScore").textContent = "0";
+      const cv = document.getElementById("flappyCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      flappyTimer = setInterval(() => {
+        flappyVy += 0.45; flappyY += flappyVy; flappyPipeX -= 3.6;
+        if (flappyPipeX < -42) { flappyPipeX = 380; flappyGapY = 30 + Math.random()*110; flappyScore++; document.getElementById("flappyScore").textContent = String(flappyScore); }
+        ctx.fillStyle = "#7DD3FC"; ctx.fillRect(0, 0, 380, 260); ctx.fillStyle = "#16A34A"; ctx.fillRect(flappyPipeX, 0, 42, flappyGapY); ctx.fillRect(flappyPipeX, flappyGapY + 90, 42, 260);
+        ctx.font = "26px sans-serif"; ctx.fillText("🐦", 65, flappyY + 16);
+        if (flappyY < -10 || flappyY > 250 || (flappyPipeX < 92 && flappyPipeX > 42 && (flappyY < flappyGapY || flappyY + 14 > flappyGapY + 90))) { stopFlappyGame(); showToast(`🐦 Fin Flappy: ${flappyScore} pts`); }
+      }, 30);
+    };
+
+    let spaceTimer = null, spaceX = 175, spaceBullets = [], spaceEnemies = [], spaceScore = 0;
+    function stopSpaceGame() { if (spaceTimer) { clearInterval(spaceTimer); spaceTimer = null; } }
+    window.spaceMove = function(dx) { spaceX = Math.max(12, Math.min(340, spaceX + dx)); };
+    window.spaceShoot = function() { spaceBullets.push({x: spaceX + 12, y: 220}); };
+    window.startSpaceGame = function() {
+      stopSpaceGame(); spaceX = 175; spaceBullets = []; spaceEnemies = []; spaceScore = 0; document.getElementById("spaceScore").textContent = "0";
+      const cv = document.getElementById("spaceCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      spaceTimer = setInterval(() => {
+        if (Math.random() < 0.06) spaceEnemies.push({x: 12 + Math.random()*330, y: 0});
+        spaceBullets.forEach(b => b.y -= 8); spaceBullets = spaceBullets.filter(b => b.y > 0); spaceEnemies.forEach(e => e.y += 2.5);
+        spaceBullets.forEach((b, bi) => { spaceEnemies.forEach((e, ei) => { if (Math.abs(b.x - e.x - 12) < 18 && Math.abs(b.y - e.y - 12) < 18) { spaceEnemies.splice(ei, 1); spaceBullets.splice(bi, 1); spaceScore += 10; document.getElementById("spaceScore").textContent = String(spaceScore); } }); });
+        if (spaceEnemies.some(e => e.y > 240)) { stopSpaceGame(); showToast(`🚀 Fin Naves: ${spaceScore} pts`); return; }
+        ctx.fillStyle = "#0F172A"; ctx.fillRect(0, 0, 380, 260); ctx.fillStyle = "#FACC15"; spaceBullets.forEach(b => ctx.fillRect(b.x, b.y, 4, 12)); ctx.font = "22px sans-serif"; spaceEnemies.forEach(e => ctx.fillText("👾", e.x, e.y + 20)); ctx.fillText("🚀", spaceX, 246);
+      }, 35);
+    };
+
+    let moleTimer = null, moleLoop = null, moleScore = 0, moleTimeLeft = 25, moleIdx = -1;
+    function stopMoleGame() { if (moleTimer) { clearInterval(moleTimer); moleTimer = null; } if (moleLoop) { clearInterval(moleLoop); moleLoop = null; } }
+    window.hitMole = function(i) { if (i === moleIdx && moleTimer) { moleScore++; document.getElementById("moleScore").textContent = String(moleScore); moleIdx = -1; renderMoleGrid(); } };
+    function renderMoleGrid() { const g = document.getElementById("moleGrid"); if (!g) return; g.innerHTML = Array.from({length: 9}, (_, i) => `<button type="button" onclick="hitMole(${i})" class="h-24 rounded-2xl border-2 border-[#795548] bg-[#D7CCC8] text-4xl flex items-center justify-center active:scale-90">${i === moleIdx ? '🐹' : '🕳️'}</button>`).join(""); }
+    window.startMoleGame = function() { stopMoleGame(); moleScore = 0; moleTimeLeft = 25; moleIdx = -1; document.getElementById("moleScore").textContent = "0"; document.getElementById("moleTime").textContent = "25s"; renderMoleGrid(); moleLoop = setInterval(() => { moleIdx = Math.floor(Math.random()*9); renderMoleGrid(); }, 700); moleTimer = setInterval(() => { moleTimeLeft--; document.getElementById("moleTime").textContent = moleTimeLeft + "s"; if (moleTimeLeft <= 0) { stopMoleGame(); moleIdx = -1; renderMoleGrid(); showToast(`🔨 Topos golpeados: ${moleScore}`); } }, 1000); };
+
+    // =========================================================================
+    // GPS CLIENTE vs RESTAURANTE + MAPITA MODAL DE INICIO (CORREGIDO)
+    // =========================================================================
+    let gpsEnabled = false;
+    let clientCoords = null;
+    let gpsWatchId = null;
+    const DEFAULT_STORE_LAT = 20.656194;
+    const DEFAULT_STORE_LNG = -105.217556;
+    let storeGpsConfig = { enabled: true, lat: DEFAULT_STORE_LAT, lng: DEFAULT_STORE_LNG, radiusMeters: 25 };
+
+    let gateMap = null;
+    let gateStoreMarker = null;
+    let gateClientMarker = null;
+    let gateRadiusCircle = null;
+    let gateLine = null;
+
+    function parseCoord(val, fallback) {
+      if (val === null || val === undefined || val === "") return fallback;
+      const n = Number(String(val).replace(",", ".").trim());
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function initGateMap() {
+      const el = document.getElementById("gpsGateMap");
+      if (!el || typeof L === "undefined") return;
+      const sLat = parseCoord(storeGpsConfig.lat, DEFAULT_STORE_LAT);
+      const sLng = parseCoord(storeGpsConfig.lng, DEFAULT_STORE_LNG);
+      const rad = Math.max(5, parseCoord(storeGpsConfig.radiusMeters, 25));
+      if (!gateMap) {
+        gateMap = L.map("gpsGateMap", { zoomControl: false, attributionControl: false }).setView([sLat, sLng], 17);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(gateMap);
+        gateRadiusCircle = L.circle([sLat, sLng], { radius: rad, color: "#16A34A", fillColor: "#22C55E", fillOpacity: 0.16, weight: 2 }).addTo(gateMap);
+        const storeIcon = L.divIcon({ className: "", html: `<div class="gps-pin-badge bg-[#3E2723]">🍔</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+        gateStoreMarker = L.marker([sLat, sLng], { icon: storeIcon }).addTo(gateMap).bindPopup("Restaurante");
+      } else {
+        gateStoreMarker?.setLatLng([sLat, sLng]);
+        gateRadiusCircle?.setLatLng([sLat, sLng]).setRadius(rad);
+      }
+      updateGateMapMarkers();
+      setTimeout(() => gateMap && gateMap.invalidateSize(), 120);
+    }
+
+    // RUTA CALLE POR CALLE (OSRM) + PROGRESO EN VIVO
+    const osrmRouteCache = new Map();
+    async function fetchStreetRouteCoords(fromLat, fromLng, toLat, toLng) {
+      if (![fromLat, fromLng, toLat, toLng].every(v => Number.isFinite(v) && v !== 0)) return null;
+      const key = `${fromLat.toFixed(4)},${fromLng.toFixed(4)}->${toLat.toFixed(4)},${toLng.toFixed(4)}`;
+      if (osrmRouteCache.has(key)) return osrmRouteCache.get(key);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const json = await resp.json();
+          const coords = json?.routes?.[0]?.geometry?.coordinates;
+          if (Array.isArray(coords) && coords.length > 1) {
+            const latLngs = coords.map(c => [c[1], c[0]]);
+            osrmRouteCache.set(key, latLngs);
+            return latLngs;
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function updateGateMapMarkers() {
+      if (!gateMap) return;
+      const sLat = parseCoord(storeGpsConfig.lat, DEFAULT_STORE_LAT);
+      const sLng = parseCoord(storeGpsConfig.lng, DEFAULT_STORE_LNG);
+      if (clientCoords) {
+        const cLat = clientCoords.lat, cLng = clientCoords.lng;
+        const clientIcon = L.divIcon({ className: "", html: `<div class="gps-pin-badge bg-[#1565C0]">🙋</div>`, iconSize: [36, 36], iconAnchor: [18, 18] });
+        if (!gateClientMarker) gateClientMarker = L.marker([cLat, cLng], { icon: clientIcon }).addTo(gateMap).bindPopup("Cliente");
+        else gateClientMarker.setLatLng([cLat, cLng]);
+        const pts = [[sLat, sLng], [cLat, cLng]];
+        const lineColor = isNearStoreVerified ? "#16A34A" : "#DC2626";
+        if (!gateLine) gateLine = L.polyline(pts, { color: lineColor, weight: 4, dashArray: "6,6" }).addTo(gateMap);
+        else gateLine.setLatLngs(pts).setStyle({ color: lineColor });
+        fetchStreetRouteCoords(sLat, sLng, cLat, cLng).then(coords => {
+          if (coords && gateLine) gateLine.setLatLngs(coords).setStyle({ color: lineColor, weight: 5, dashArray: null });
+        });
+        gateMap.fitBounds(L.latLngBounds(pts).pad(0.35));
+      } else {
+        if (gateClientMarker) { gateMap.removeLayer(gateClientMarker); gateClientMarker = null; }
+        if (gateLine) { gateMap.removeLayer(gateLine); gateLine = null; }
+        gateMap.setView([sLat, sLng], 17);
+      }
+    }
+
+    function evaluateStoreProximity() {
+      const sLat = parseCoord(storeGpsConfig.lat, DEFAULT_STORE_LAT);
+      const sLng = parseCoord(storeGpsConfig.lng, DEFAULT_STORE_LNG);
+      const maxDist = Math.max(5, parseCoord(storeGpsConfig.radiusMeters, 25));
+
+      const iconEl = document.getElementById("gpsGateIcon");
+      const titleEl = document.getElementById("gpsGateTitle");
+      const distBadge = document.getElementById("gpsDistanceBadge");
+      const statusBox = document.getElementById("gpsGateStatusBox");
+      const statusText = document.getElementById("gpsGateStatusText");
+      const detailText = document.getElementById("gpsGateDetailText");
+      const enterBtn = document.getElementById("btnGateEnterStore");
+
+      if (!gpsEnabled || !clientCoords) {
+        isNearStoreVerified = false;
+        if (iconEl) iconEl.textContent = "📍🍽️";
+        if (titleEl) titleEl.textContent = "Enciende tu GPS para validar que estás en el local";
+        if (distBadge) distBadge.textContent = "Distancia: --";
+        if (statusBox) statusBox.className = "rounded-2xl p-3 border-2 border-[#FFC107] bg-[#FFF8E1] text-center space-y-1";
+        if (statusText) statusText.textContent = "GPS apagado. Presiona el botón para encenderlo.";
+        if (detailText) detailText.textContent = `Radio permitido: ${maxDist} m alrededor del local.`;
+        enterBtn?.classList.add("hidden");
+        if (enterBtn) enterBtn.disabled = true;
+        updateGateMapMarkers();
+        return;
+      }
+
+      const dist = Math.round(haversineMeters(clientCoords.lat, clientCoords.lng, sLat, sLng));
+      if (distBadge) distBadge.textContent = `${dist} m`;
+
+      if (dist <= maxDist) {
+        isNearStoreVerified = true;
+        stopChicharraAlarm();
+        if (iconEl) iconEl.textContent = "✅🍽️";
+        if (titleEl) titleEl.textContent = "¡Ubicación validada! Estás en el local";
+        if (statusBox) statusBox.className = "rounded-2xl p-3 border-2 border-[#2E7D32] bg-[#E8F5E9] text-center space-y-1";
+        if (statusText) statusText.textContent = `Estás a ${dist} m del restaurante (dentro del rango de ${maxDist} m).`;
+        if (detailText) detailText.textContent = "Ya puedes entrar a seleccionar tu mesa.";
+        enterBtn?.classList.remove("hidden");
+        if (enterBtn) enterBtn.disabled = false;
+      } else {
+        isNearStoreVerified = false;
+        if (iconEl) iconEl.textContent = "🚨🚫";
+        if (titleEl) titleEl.textContent = "No estás en el local";
+        if (statusBox) statusBox.className = "rounded-2xl p-3 border-2 border-red-600 bg-red-50 text-center space-y-1";
+        if (statusText) statusText.textContent = `No estás en el local (estás a ${dist} m, máximo ${maxDist} m).`;
+        if (detailText) detailText.textContent = "Acércate al restaurante para poder entrar a las mesas.";
+        enterBtn?.classList.add("hidden");
+        if (enterBtn) enterBtn.disabled = true;
+        startChicharraAlarm();
+      }
+      updateGateMapMarkers();
+    }
+
+    function startClientGpsWatch() {
+      if (!navigator.geolocation) return;
+      if (gpsWatchId !== null) {
+        try { navigator.geolocation.clearWatch(gpsWatchId); } catch (_) {}
+        gpsWatchId = null;
+      }
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (p) => {
+          gpsEnabled = true;
+          clientCoords = {
+            lat: p.coords.latitude,
+            lng: p.coords.longitude,
+            accuracy: Math.round(p.coords.accuracy || 0)
+          };
+          updateGpsButtonUI();
+          evaluateStoreProximity();
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 12000 }
+      );
+    }
+
+    window.activateGateGps = function() {
+      if (!navigator.geolocation) {
+        isNearStoreVerified = false;
+        const st = document.getElementById("gpsGateStatusText");
+        if (st) st.textContent = "Tu dispositivo no soporta GPS. No estás en el local.";
+        startChicharraAlarm();
+        return;
+      }
+      const st = document.getElementById("gpsGateStatusText");
+      if (st) st.textContent = "Detectando tu ubicación en tiempo real...";
+
+      const onSuccess = (pos) => {
+        gpsEnabled = true;
+        clientCoords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 0)
+        };
+        updateGpsButtonUI();
+        evaluateStoreProximity();
+        startClientGpsWatch();
+      };
+
+      const onError = (err, usedFallback = false) => {
+        if (!usedFallback && err && err.code !== err.PERMISSION_DENIED) {
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            (err2) => onError(err2, true),
+            { enableHighAccuracy: false, maximumAge: 15000, timeout: 12000 }
+          );
+          return;
+        }
+        gpsEnabled = false;
+        clientCoords = null;
+        isNearStoreVerified = false;
+        updateGpsButtonUI();
+        const stErr = document.getElementById("gpsGateStatusText");
+        if (stErr) {
+          stErr.textContent = err && err.code === err.PERMISSION_DENIED
+            ? "Permiso de GPS denegado. Actívalo en Chrome/Android y reintenta."
+            : "No se pudo obtener tu GPS en tiempo real. Revisa señal o reintenta.";
+        }
+        evaluateStoreProximity();
+        startChicharraAlarm();
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        onSuccess,
+        (err) => onError(err, false),
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    };
+
+    window.enterStoreFromGate = function() {
+      if (!isNearStoreVerified) {
+        startChicharraAlarm();
+        return;
+      }
+      stopChicharraAlarm();
+      document.getElementById("gpsGateModal")?.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+      showToast("✅ Ubicación confirmada en el local");
+    };
+
+    function updateGpsButtonUI() {
+      const btn = document.getElementById("btnToggleGps");
+      if (!btn) return;
+      if (gpsEnabled && clientCoords) {
+        btn.textContent = "📍 GPS: ON";
+        btn.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#2E7D32] text-white border border-[#A5D6A7] text-[10px] font-black shadow-sm leading-none shrink-0 active:scale-95 transition";
+      } else {
+        btn.textContent = "📍 GPS: OFF";
+        btn.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#3E2723] text-[#FFD54F] border border-[#FFC107]/80 text-[10px] font-black shadow-sm leading-none shrink-0 active:scale-95 transition";
+      }
+    }
+
+    window.toggleCustomerGps = function(forceOn = false) {
+      if (gpsEnabled && !forceOn) {
+        gpsEnabled = false; clientCoords = null; isNearStoreVerified = false;
+        if (gpsWatchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
+        updateGpsButtonUI();
+        document.getElementById("gpsGateModal")?.classList.remove("hidden");
+        document.body.classList.add("overflow-hidden");
+        initGateMap();
+        evaluateStoreProximity();
+        showToast("📍 GPS apagado");
+        return;
+      }
+      window.activateGateGps();
+    };
+
+    // TRIVIA ANGIES (100 PREGUNTAS ALTERNADAS)
+    const TRIVIA_BANK = [
+      { q: "¿Dónde se ubica Hamburguesas y Alitas Angies?", opts: ["Calle Alameda 339, El Calvario","Malecón Centro","Zona Hotelera"], ans: 0 },
+      { q: "¿Cuántos lados tiene un hexágono?", opts: ["5","6","8"], ans: 1 },
+      { q: "¿Cuáles son los sabores clásicos de alitas en Angies?", opts: ["Búfalo, BBQ y Mango Habanero","Teriyaki y Mole","Ajo y Perejil"], ans: 0 },
+      { q: "¿Qué planeta es famoso por sus anillos?", opts: ["Marte","Saturno","Venus"], ans: 1 },
+      { q: "¿Qué tipo de servicio ofrece esta vista de Mesas?", opts: ["Consumo en local","Entrega foránea","Paquetería"], ans: 0 },
+      { q: "¿Cuál es el océano más grande del mundo?", opts: ["Atlántico","Pacífico","Índico"], ans: 1 },
+      { q: "¿Qué salsa de Angies combina fruta y picor?", opts: ["Mango Habanero","Ranch simple","César"], ans: 0 },
+      { q: "¿En qué continente está México?", opts: ["América","Europa","Asia"], ans: 0 },
+      { q: "¿Qué complemento calientito acompaña bien las alitas?", opts: ["Papas a la francesa","Helado de vainilla","Gelatina"], ans: 0 },
+      { q: "¿Cuántos días tiene un año bisiesto?", opts: ["365","366","360"], ans: 1 },
+      { q: "¿Cuál es el símbolo químico del agua?", opts: ["H2O","CO2","O2"], ans: 0 },
+      { q: "¿Qué ingrediente es clásico en una hamburguesa?", opts: ["Carne y pan brioche","Arroz con leche","Tortilla de maíz"], ans: 0 },
+      { q: "¿Quién pintó La Mona Lisa?", opts: ["Leonardo da Vinci","Picasso","Van Gogh"], ans: 0 },
+      { q: "¿Cuál es la capital de Japón?", opts: ["Seúl","Tokio","Pekín"], ans: 1 },
+      { q: "¿Qué planeta está más cerca del Sol?", opts: ["Venus","Mercurio","Marte"], ans: 1 },
+      { q: "¿Cuántos continentes existen?", opts: ["5","7","8"], ans: 1 },
+      { q: "¿Qué gas respiramos principalmente?", opts: ["Nitrógeno","Helio","Argón"], ans: 0 },
+      { q: "¿Cuál es el metal líquido a temperatura ambiente?", opts: ["Hierro","Mercurio","Cobre"], ans: 1 },
+      { q: "¿En qué país se originó el fútbol moderno?", opts: ["Brasil","Inglaterra","España"], ans: 1 },
+      { q: "¿Cuántos minutos tiene una hora?", opts: ["60","100","90"], ans: 0 }
+    ];
+    const GEN_Q = [
+      ["¿Cuál es el río más largo del mundo?",["Nilo / Amazonas","Danubio","Sena"],0],
+      ["¿Cuántos huesos tiene el cuerpo humano adulto aprox.?",["206","150","300"],0],
+      ["¿Qué instrumento mide los sismos?",["Sismógrafo","Barómetro","Higrómetro"],0],
+      ["¿Cuál es el idioma más hablado por hablantes nativos?",["Español","Mandarín","Francés"],1],
+      ["¿Qué órgano bombea la sangre?",["Pulmones","Corazón","Riñones"],1],
+      ["¿En qué año llegó el hombre a la Luna?",["1969","1959","1979"],0],
+      ["¿Cuál es el animal terrestre más rápido?",["Guepardo","León","Caballo"],0],
+      ["¿Qué vitamina produce la piel con el sol?",["Vitamina D","Vitamina C","Vitamina K"],0],
+      ["¿Cuál es el país más grande por territorio?",["Canadá","Rusia","China"],1],
+      ["¿Cuántos colores tiene el arcoíris?",["7","6","8"],0]
+    ];
+    const FOOD_Q = [
+      ["¿Qué aderezo combina muy bien con apio y zanahoria en alitas?",["Ranch","Mostaza dulce","Miel"],0],
+      ["¿Qué corte de papa es más crujiente al freírse?",["Corte bastón","Puré","Herida"],0],
+      ["¿Qué chile aporta un picor frutal intenso?",["Habanero","Pimiento verde","Chayote"],0],
+      ["¿Qué bebida refresca mejor una comida picante?",["Refresco frío","Café caliente","Chocolate"],0],
+      ["¿Qué queso se derrite idealmente sobre hamburguesas?",["Americano / Cheddar","Cotija seco","Requesón"],0],
+      ["¿Qué significa 'al punto' al pedir carne?",["Término medio jugoso","Carbonizada","Cruda"],0],
+      ["¿Qué guarnición aporta frescura a una burger?",["Lechuga y jitomate","Frijoles charros","Sopa"],0],
+      ["¿Qué sabor predomina en una salsa BBQ?",["Ahumado y dulce","Ácido limón","Salado soya"],0],
+      ["¿Para qué sirven las servilletas extra en mesa de alitas?",["Limpiar salsas","Decorar","Enfriar"],0],
+      ["¿Qué significa pedir 'sin cebolla'?",["Quitar ese ingrediente","Doble porción","Extra picante"],0]
+    ];
+    for (let k = 0; k < 70; k++) {
+      if (k % 2 === 0) {
+        const f = FOOD_Q[k % FOOD_Q.length];
+        TRIVIA_BANK.push({ q: `${f[0]} (#${Math.floor(k/2)+1})`, opts: f[1], ans: f[2] });
+      } else {
+        const g = GEN_Q[k % GEN_Q.length];
+        TRIVIA_BANK.push({ q: `${g[0]} (#${Math.floor(k/2)+1})`, opts: g[1], ans: g[2] });
+      }
+    }
+    let triviaDeck = [], triviaIdx = 0, triviaScore = 0;
+    function shuffleArr(a) { const c = [...a]; for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [c[i],c[j]] = [c[j],c[i]]; } return c; }
+    window.startTriviaGame = function() { triviaDeck = shuffleArr(TRIVIA_BANK); triviaIdx = 0; triviaScore = 0; renderTrivia(); };
+    function renderTrivia() {
+      if (!triviaDeck.length) triviaDeck = shuffleArr(TRIVIA_BANK);
+      const qEl = document.getElementById("triviaQuestion"), oEl = document.getElementById("triviaOptions"), sEl = document.getElementById("triviaScore");
+      if (!qEl || !oEl) return;
+      if (sEl) sEl.textContent = String(triviaScore);
+      if (triviaIdx >= triviaDeck.length) {
+        qEl.textContent = `🏆 ¡Completaste las ${triviaDeck.length} preguntas! Puntos: ${triviaScore}`;
+        oEl.innerHTML = `<button type="button" onclick="startTriviaGame()" class="bg-[#3E2723] text-[#FFD54F] font-black text-xs py-2.5 rounded-xl">Jugar de nuevo (nuevo orden)</button>`;
+        return;
+      }
+      const item = triviaDeck[triviaIdx];
+      qEl.textContent = `${triviaIdx + 1}/${triviaDeck.length}. ${item.q}`;
+      oEl.innerHTML = item.opts.map((opt, i) => `<button type="button" onclick="answerTrivia(${i})" class="w-full text-left bg-white hover:bg-[#FFF8E1] border-2 border-[#3E2723] rounded-xl px-3.5 py-2.5 font-black text-xs text-[#3E2723] active:scale-95">${opt}</button>`).join("");
+    }
+    window.answerTrivia = function(i) {
+      if (i === triviaDeck[triviaIdx].ans) { triviaScore += 10; showToast("✅ ¡Correcto!"); } else { showToast("❌ Incorrecto"); }
+      triviaIdx++; renderTrivia();
+    };
+
+    const HANG_WORDS = ["HAMBURGUESA","ALITAS","HABANERO","VALLARTA","PAPAS","REFRESCO","MESERO","COCINA","QUESO","TOCINO"];
+    let hangWord = "", hangGuessed = new Set(), hangLives = 6, hangOver = false;
+    function drawHangmanCanvas() {
+      const cv = document.getElementById("hangCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height); ctx.strokeStyle = "#3E2723"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(25, 110); ctx.lineTo(110, 110); ctx.moveTo(65, 110); ctx.lineTo(65, 15); ctx.lineTo(150, 15); ctx.lineTo(150, 32); ctx.stroke();
+      const wrong = 6 - hangLives;
+      if (wrong >= 1) { ctx.beginPath(); ctx.arc(150, 44, 12, 0, Math.PI*2); ctx.stroke(); }
+      if (wrong >= 2) { ctx.beginPath(); ctx.moveTo(150, 56); ctx.lineTo(150, 86); ctx.stroke(); }
+      if (wrong >= 3) { ctx.beginPath(); ctx.moveTo(150, 64); ctx.lineTo(132, 78); ctx.stroke(); }
+      if (wrong >= 4) { ctx.beginPath(); ctx.moveTo(150, 64); ctx.lineTo(168, 78); ctx.stroke(); }
+      if (wrong >= 5) { ctx.beginPath(); ctx.moveTo(150, 86); ctx.lineTo(134, 106); ctx.stroke(); }
+      if (wrong >= 6) { ctx.beginPath(); ctx.moveTo(150, 86); ctx.lineTo(166, 106); ctx.stroke(); }
+    }
+    window.startHangmanGame = function() {
+      hangWord = HANG_WORDS[Math.floor(Math.random()*HANG_WORDS.length)];
+      hangGuessed = new Set(); hangLives = 6; hangOver = false;
+      document.getElementById("hangLives").textContent = "6";
+      document.getElementById("hangStatus").textContent = "Adivina la palabra";
+      renderHangman();
+    };
+    function renderHangman() {
+      drawHangmanCanvas();
+      const wEl = document.getElementById("hangWord"), lEl = document.getElementById("hangLetters");
+      if (!wEl || !lEl) return;
+      const disp = hangWord.split("").map(ch => hangGuessed.has(ch) ? ch : "_").join(" ");
+      wEl.textContent = disp;
+      const abc = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+      lEl.innerHTML = abc.map(ch => {
+        const used = hangGuessed.has(ch);
+        return `<button type="button" ${used || hangOver ? "disabled" : ""} onclick="guessHangman('${ch}')" class="h-8 rounded-lg font-black text-xs ${used ? 'bg-stone-300 text-stone-600' : 'bg-[#3E2723] text-[#FFD54F] active:scale-95'}">${ch}</button>`;
+      }).join("");
+    }
+    window.guessHangman = function(ch) {
+      if (hangOver || hangGuessed.has(ch)) return;
+      hangGuessed.add(ch);
+      if (!hangWord.includes(ch)) { hangLives--; document.getElementById("hangLives").textContent = String(hangLives); }
+      if (!hangWord.split("").some(c => !hangGuessed.has(c))) { hangOver = true; document.getElementById("hangStatus").textContent = "🎉 ¡Ganaste!"; }
+      else if (hangLives <= 0) { hangOver = true; document.getElementById("hangStatus").textContent = `💀 Era: ${hangWord}`; }
+      renderHangman();
+    };
+
+    let avionTimer = null, avionX = 148, avionBullets = [], avionEnemies = [], avionScore = 0;
+    let avionBest = Number(localStorage.getItem("angies_avion_best") || "0");
+    function stopAvioncitosGame() { if (avionTimer) { clearInterval(avionTimer); avionTimer = null; } }
+    window.avionMove = function(dx) { avionX = Math.max(10, Math.min(286, avionX + dx)); };
+    window.avionFire = function() { if (avionTimer) avionBullets.push({ x: avionX + 12, y: 248 }); };
+    window.startAvioncitosGame = function() {
+      stopAvioncitosGame(); avionX = 148; avionBullets = []; avionEnemies = []; avionScore = 0;
+      document.getElementById("avionScore").textContent = "0";
+      document.getElementById("avionBest").textContent = String(avionBest);
+      const cv = document.getElementById("avionCanvas"); if (!cv) return; const ctx = cv.getContext("2d");
+      let tick = 0;
+      avionTimer = setInterval(() => {
+        tick++;
+        if (tick % 24 === 0) avionEnemies.push({ x: 16 + Math.random()*270, y: -20, vy: 2.2 + Math.min(3, avionScore/120) });
+        avionBullets.forEach(b => b.y -= 9); avionBullets = avionBullets.filter(b => b.y > -10);
+        avionEnemies.forEach(e => e.y += e.vy);
+        avionBullets.forEach((b, bi) => {
+          avionEnemies.forEach((e, ei) => {
+            if (Math.abs(b.x - e.x) < 18 && Math.abs(b.y - e.y) < 18) {
+              avionEnemies.splice(ei, 1); avionBullets.splice(bi, 1); avionScore += 10;
+              document.getElementById("avionScore").textContent = String(avionScore);
+            }
+          });
+        });
+        const crashed = avionEnemies.some(e => e.y > 268 || (Math.abs(e.x - avionX) < 20 && Math.abs(e.y - 252) < 20));
+        if (crashed) {
+          stopAvioncitosGame();
+          if (avionScore > avionBest) { avionBest = avionScore; localStorage.setItem("angies_avion_best", String(avionBest)); document.getElementById("avionBest").textContent = String(avionBest); }
+          showToast(`✈️ Game Over: ${avionScore} pts`); return;
+        }
+        ctx.fillStyle = "#081326"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = "#38BDF8"; avionBullets.forEach(b => ctx.fillRect(b.x, b.y, 4, 12));
+        ctx.font = "22px sans-serif";
+        avionEnemies.forEach(e => ctx.fillText("🛩️", e.x - 10, e.y));
+        ctx.fillText("✈️", avionX, 266);
+      }, 32);
+    };
+
+    let reactState = "idle", reactStart = 0, reactTimer = null, reactBest = null;
+    window.startReactionGame = function() {
+      if (reactTimer) { clearTimeout(reactTimer); reactTimer = null; }
+      reactState = "wait";
+      const btn = document.getElementById("reactBtn"), txt = document.getElementById("reactText");
+      if (btn) btn.className = "w-full h-52 rounded-2xl border-4 border-[#3E2723] bg-red-600 text-white font-black text-base p-4 flex flex-col items-center justify-center gap-2 shadow";
+      if (txt) txt.textContent = "Espera a que se ponga VERDE...";
+      reactTimer = setTimeout(() => {
+        reactState = "go"; reactStart = performance.now();
+        if (btn) btn.className = "w-full h-52 rounded-2xl border-4 border-[#1B5E20] bg-emerald-500 text-white font-black text-base p-4 flex flex-col items-center justify-center gap-2 shadow";
+        if (txt) txt.textContent = "¡TOCA YA!";
+      }, 1200 + Math.random()*2200);
+    };
+    window.tapReactionGame = function() {
+      const txt = document.getElementById("reactText"), btn = document.getElementById("reactBtn");
+      if (reactState === "idle") { window.startReactionGame(); return; }
+      if (reactState === "wait") {
+        if (reactTimer) clearTimeout(reactTimer); reactState = "idle";
+        if (btn) btn.className = "w-full h-52 rounded-2xl border-4 border-[#3E2723] bg-amber-400 text-[#3E2723] font-black text-base p-4 flex flex-col items-center justify-center gap-2 shadow";
+        if (txt) txt.textContent = "😅 ¡Muy pronto! Toca para reintentar"; return;
+      }
+      if (reactState === "go") {
+        const ms = Math.round(performance.now() - reactStart);
+        reactState = "idle";
+        if (reactBest === null || ms < reactBest) { reactBest = ms; document.getElementById("reactBest").textContent = ms + " ms"; }
+        if (btn) btn.className = "w-full h-52 rounded-2xl border-4 border-[#3E2723] bg-amber-400 text-[#3E2723] font-black text-base p-4 flex flex-col items-center justify-center gap-2 shadow";
+        if (txt) txt.textContent = `⚡ ${ms} ms — Toca para jugar otra vez`;
+      }
+    };
+
+    let rpsW = 0, rpsL = 0;
+    window.resetRpsGame = function() { rpsW = 0; rpsL = 0; document.getElementById("rpsWins").textContent = "0"; document.getElementById("rpsLosses").textContent = "0"; document.getElementById("rpsMsg").textContent = "Elige tu jugada"; };
+    window.playRps = function(mine) {
+      const opts = ["piedra","papel","tijera"], icons = { piedra:"✊", papel:"✋", tijera:"✌️" };
+      const cpu = opts[Math.floor(Math.random()*3)];
+      let msg = "🤝 Empate";
+      if ((mine==="piedra"&&cpu==="tijera")||(mine==="papel"&&cpu==="piedra")||(mine==="tijera"&&cpu==="papel")) { rpsW++; msg = "🎉 ¡Ganaste!"; }
+      else if (mine !== cpu) { rpsL++; msg = "🤖 Ganó CPU"; }
+      document.getElementById("rpsWins").textContent = String(rpsW); document.getElementById("rpsLosses").textContent = String(rpsL);
+      document.getElementById("rpsArena").textContent = `${icons[mine]} vs ${icons[cpu]}`; document.getElementById("rpsMsg").textContent = msg;
+    };
+
+    function checkTttWinner(b) { const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for (const [a,c,d] of wins) if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a]; return b.includes("") ? null : "draw"; }
+    function renderTttBoard() { const board = document.getElementById("tttBoard"); if (!board) return; board.innerHTML = tttCells.map((val, idx) => `<button type="button" onclick="playTttCell(${idx})" class="h-24 bg-white border-2 border-[#FFC107] rounded-2xl text-3xl font-black flex items-center justify-center shadow-sm active:scale-95 transition">${val === 'X' ? '❌' : val === 'O' ? '⭕' : ''}</button>`).join(""); }
+    window.playTttCell = function(idx) { if (tttGameOver || tttCells[idx]) return; tttCells[idx] = "X"; renderTttBoard(); let res = checkTttWinner(tttCells); if (res) { finishTtt(res); return; } const empty = tttCells.map((v, i) => v === "" ? i : -1).filter(i => i >= 0); if (empty.length) { tttCells[empty[Math.floor(Math.random()*empty.length)]] = "O"; renderTttBoard(); res = checkTttWinner(tttCells); if (res) finishTtt(res); } };
+    function finishTtt(res) { tttGameOver = true; const st = document.getElementById("tttStatus"); if (st) st.textContent = res === "X" ? "🎉 ¡Ganaste!" : res === "O" ? "🤖 Ganó la cocina" : "🤝 ¡Empate!"; }
+    window.resetTttGame = function() { tttCells = Array(9).fill(""); tttGameOver = false; const st = document.getElementById("tttStatus"); if (st) st.textContent = "Tu turno: ❌"; renderTttBoard(); };
+
+    function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+    function formatMoney(n) { return "$" + Number(n || 0).toFixed(2); }
+    function showToast(msg) { const el = document.getElementById("toast"); if (!el) return; el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 3200); }
+
+    const APP_THEMES = {
+      classic: { id: "classic", name: "Clásico Angies", from: "#6D4C41", to: "#4E342E", gradFrom: "#6D4C41", gradTo: "#4E342E", dark: "#3E2723", accent: "#FFC107", accentLight: "#FFD54F", title: "#FFE066", bg: "#FAF6F0", headerText: "#FAF6F0", headerSub: "#FFE082", btnBg: "#3E2723", btnText: "#FFD54F", accentBtnBg: "#FFC107", accentBtnText: "#3E2723", drawerBg: "#3E2723", drawerHeader: "#4E342E", drawerText: "#EFEBE9", drawerMuted: "#D7CCC8", bodyText: "#2B1B17" },
+      fire: { id: "fire", name: "Rojo Fuego", from: "#B71C1C", to: "#880E4F", gradFrom: "#B71C1C", gradTo: "#880E4F", dark: "#560027", accent: "#FFAB00", accentLight: "#FFD740", title: "#FFE57F", bg: "#FFF8F5", headerText: "#FFFFFF", headerSub: "#FFE0B2", btnBg: "#7F0000", btnText: "#FFD740", accentBtnBg: "#FFAB00", accentBtnText: "#3E2723", drawerBg: "#560027", drawerHeader: "#880E4F", drawerText: "#FCE4EC", drawerMuted: "#F8BBD0", bodyText: "#2D1414" },
+      crimson: { id: "crimson", name: "Carmesí Intenso", from: "#991B1B", to: "#7F1D1D", gradFrom: "#991B1B", gradTo: "#7F1D1D", dark: "#450A0A", accent: "#F59E0B", accentLight: "#FDE68A", title: "#FEF08A", bg: "#FEF2F2", headerText: "#FFFFFF", headerSub: "#FECACA", btnBg: "#7F1D1D", btnText: "#FDE68A", accentBtnBg: "#F59E0B", accentBtnText: "#450A0A", drawerBg: "#450A0A", drawerHeader: "#7F1D1D", drawerText: "#FEE2E2", drawerMuted: "#FCA5A5", bodyText: "#2D0A0A" },
+      emerald: { id: "emerald", name: "Verde Esmeralda", from: "#1B5E20", to: "#004D40", gradFrom: "#1B5E20", gradTo: "#004D40", dark: "#00332A", accent: "#FFD600", accentLight: "#FFFF00", title: "#FFF59D", bg: "#F2FBF7", headerText: "#FFFFFF", headerSub: "#C8E6C9", btnBg: "#004D40", btnText: "#FFF59D", accentBtnBg: "#FFD600", accentBtnText: "#00332A", drawerBg: "#00332A", drawerHeader: "#1B5E20", drawerText: "#E8F5E9", drawerMuted: "#A5D6A7", bodyText: "#102A22" },
+      forest: { id: "forest", name: "Bosque Profundo", from: "#166534", to: "#14532D", gradFrom: "#166534", gradTo: "#14532D", dark: "#052E16", accent: "#FACC15", accentLight: "#FEF08A", title: "#FEF08A", bg: "#F0FDF4", headerText: "#FFFFFF", headerSub: "#BBF7D0", btnBg: "#14532D", btnText: "#FEF08A", accentBtnBg: "#FACC15", accentBtnText: "#052E16", drawerBg: "#052E16", drawerHeader: "#166534", drawerText: "#DCFCE7", drawerMuted: "#86EFAC", bodyText: "#0C2414" },
+      ocean: { id: "ocean", name: "Azul Océano", from: "#0D47A1", to: "#01579B", gradFrom: "#0D47A1", gradTo: "#01579B", dark: "#002F6C", accent: "#00E5FF", accentLight: "#84FFFF", title: "#E1F5FE", bg: "#F2F8FC", headerText: "#FFFFFF", headerSub: "#B3E5FC", btnBg: "#002F6C", btnText: "#84FFFF", accentBtnBg: "#00E5FF", accentBtnText: "#002F6C", drawerBg: "#002F6C", drawerHeader: "#0D47A1", drawerText: "#E3F2FD", drawerMuted: "#90CAF9", bodyText: "#0D1B2A" },
+      midnight: { id: "midnight", name: "Negro Dorado", from: "#212121", to: "#121212", gradFrom: "#212121", gradTo: "#121212", dark: "#000000", accent: "#FFD54F", accentLight: "#FFE082", title: "#FFD54F", bg: "#F5F5F5", headerText: "#FFFFFF", headerSub: "#E0E0E0", btnBg: "#000000", btnText: "#FFD54F", accentBtnBg: "#FFD54F", accentBtnText: "#121212", drawerBg: "#121212", drawerHeader: "#212121", drawerText: "#F5F5F5", drawerMuted: "#BDBDBD", bodyText: "#1A1A1A" },
+      purple: { id: "purple", name: "Morado Real", from: "#4A148C", to: "#311B92", gradFrom: "#4A148C", gradTo: "#311B92", dark: "#1A0055", accent: "#FFCA28", accentLight: "#FFE082", title: "#FFE082", bg: "#F8F3FC", headerText: "#FFFFFF", headerSub: "#E1BEE7", btnBg: "#311B92", btnText: "#FFE082", accentBtnBg: "#FFCA28", accentBtnText: "#311B92", drawerBg: "#1A0055", drawerHeader: "#4A148C", drawerText: "#F3E5F5", drawerMuted: "#CE93D8", bodyText: "#231233" },
+      sunset: { id: "sunset", name: "Naranja Atardecer", from: "#E65100", to: "#BF360C", gradFrom: "#E65100", gradTo: "#BF360C", dark: "#7F2300", accent: "#FFF176", accentLight: "#FFF59D", title: "#FFFFFF", bg: "#FFF8F0", headerText: "#FFFFFF", headerSub: "#FFE0B2", btnBg: "#7F2300", btnText: "#FFF59D", accentBtnBg: "#FFF176", accentBtnText: "#7F2300", drawerBg: "#7F2300", drawerHeader: "#E65100", drawerText: "#FFF3E0", drawerMuted: "#FFCC80", bodyText: "#33190B" },
+      cherry: { id: "cherry", name: "Rosa Cereza", from: "#AD1457", to: "#880E4F", gradFrom: "#AD1457", gradTo: "#880E4F", dark: "#560027", accent: "#FFEB3B", accentLight: "#FFF59D", title: "#FFFFFF", bg: "#FFF5F8", headerText: "#FFFFFF", headerSub: "#F8BBD0", btnBg: "#560027", btnText: "#FFF59D", accentBtnBg: "#FFEB3B", accentBtnText: "#560027", drawerBg: "#560027", drawerHeader: "#AD1457", drawerText: "#FCE4EC", drawerMuted: "#F48FB1", bodyText: "#2E1020" },
+      slate: { id: "slate", name: "Gris Acero", from: "#37474F", to: "#263238", gradFrom: "#37474F", gradTo: "#263238", dark: "#102027", accent: "#4FC3F7", accentLight: "#81D4FA", title: "#E1F5FE", bg: "#F4F7F9", headerText: "#FFFFFF", headerSub: "#CFD8DC", btnBg: "#102027", btnText: "#81D4FA", accentBtnBg: "#4FC3F7", accentBtnText: "#102027", drawerBg: "#102027", drawerHeader: "#37474F", drawerText: "#ECEFF1", drawerMuted: "#B0BEC5", bodyText: "#1C262B" },
+      teal: { id: "teal", name: "Turquesa Caribe", from: "#00695C", to: "#004D40", gradFrom: "#00695C", gradTo: "#004D40", dark: "#00251A", accent: "#FFCA28", accentLight: "#FFE082", title: "#E0F2F1", bg: "#F0FAF8", headerText: "#FFFFFF", headerSub: "#B2DFDB", btnBg: "#00251A", btnText: "#FFE082", accentBtnBg: "#FFCA28", accentBtnText: "#00251A", drawerBg: "#00251A", drawerHeader: "#00695C", drawerText: "#E0F2F1", drawerMuted: "#80CBC4", bodyText: "#0D2926" },
+      indigo: { id: "indigo", name: "Índigo Nocturno", from: "#283593", to: "#1A237E", gradFrom: "#283593", gradTo: "#1A237E", dark: "#0D134B", accent: "#FFD54F", accentLight: "#FFE082", title: "#E8EAF6", bg: "#F3F4FA", headerText: "#FFFFFF", headerSub: "#C5CAE9", btnBg: "#1A237E", btnText: "#FFE082", accentBtnBg: "#FFD54F", accentBtnText: "#0D134B", drawerBg: "#0D134B", drawerHeader: "#283593", drawerText: "#E8EAF6", drawerMuted: "#9FA8DA", bodyText: "#141A3B" },
+      wine: { id: "wine", name: "Vino Tinto", from: "#6A1B2E", to: "#4A1220", gradFrom: "#6A1B2E", gradTo: "#4A1220", dark: "#2E0812", accent: "#F5B041", accentLight: "#FAD7A0", title: "#FDEBD0", bg: "#FBF5F6", headerText: "#FFFFFF", headerSub: "#F2D7D5", btnBg: "#4A1220", btnText: "#FAD7A0", accentBtnBg: "#F5B041", accentBtnText: "#2E0812", drawerBg: "#2E0812", drawerHeader: "#6A1B2E", drawerText: "#F9EBEA", drawerMuted: "#E6B0AA", bodyText: "#2C1018" },
+      white: { id: "white", name: "Blanco Minimal", from: "#FFFFFF", to: "#F3F4F6", gradFrom: "#FFFFFF", gradTo: "#F3F4F6", dark: "#E5E7EB", accent: "#374151", accentLight: "#6B7280", title: "#111827", bg: "#FFFFFF", headerText: "#1F2937", headerSub: "#4B5563", btnBg: "#1F2937", btnText: "#FFFFFF", accentBtnBg: "#1F2937", accentBtnText: "#FFFFFF", drawerBg: "#F9FAFB", drawerHeader: "#F3F4F6", drawerText: "#1F2937", drawerMuted: "#6B7280", bodyText: "#111827" },
+      sky: { id: "sky", name: "Cielo Pastel", from: "#BAE6FD", to: "#93C5FD", gradFrom: "#BAE6FD", gradTo: "#93C5FD", dark: "#60A5FA", accent: "#1D4ED8", accentLight: "#3B82F6", title: "#1E3A8A", bg: "#F0F9FF", headerText: "#1E3A8A", headerSub: "#1E40AF", btnBg: "#1E3A8A", btnText: "#FFFFFF", accentBtnBg: "#1D4ED8", accentBtnText: "#FFFFFF", drawerBg: "#EFF6FF", drawerHeader: "#DBEAFE", drawerText: "#1E3A8A", drawerMuted: "#3B82F6", bodyText: "#0F172A" },
+      sage: { id: "sage", name: "Salvia Fresca", from: "#BBF7D0", to: "#86EFAC", gradFrom: "#BBF7D0", gradTo: "#86EFAC", dark: "#4ADE80", accent: "#15803D", accentLight: "#16A34A", title: "#14532D", bg: "#F0FDF4", headerText: "#14532D", headerSub: "#166534", btnBg: "#14532D", btnText: "#FFFFFF", accentBtnBg: "#15803D", accentBtnText: "#FFFFFF", drawerBg: "#ECFDF5", drawerHeader: "#D1FAE5", drawerText: "#14532D", drawerMuted: "#15803D", bodyText: "#052E16" },
+      lavender: { id: "lavender", name: "Lavanda Suave", from: "#DDD6FE", to: "#C4B5FD", gradFrom: "#DDD6FE", gradTo: "#C4B5FD", dark: "#A78BFA", accent: "#6D28D9", accentLight: "#7C3AED", title: "#4C1D95", bg: "#F5F3FF", headerText: "#4C1D95", headerSub: "#5B21B6", btnBg: "#4C1D95", btnText: "#FFFFFF", accentBtnBg: "#6D28D9", accentBtnText: "#FFFFFF", drawerBg: "#F5F3FF", drawerHeader: "#EDE9FE", drawerText: "#4C1D95", drawerMuted: "#6D28D9", bodyText: "#2E1065" },
+      peach: { id: "peach", name: "Durazno Cálido", from: "#FED7AA", to: "#FDBA74", gradFrom: "#FED7AA", gradTo: "#FDBA74", dark: "#FB923C", accent: "#C2410C", accentLight: "#EA580C", title: "#7C2D12", bg: "#FFF7ED", headerText: "#7C2D12", headerSub: "#9A3412", btnBg: "#7C2D12", btnText: "#FFFFFF", accentBtnBg: "#C2410C", accentBtnText: "#FFFFFF", drawerBg: "#FFF7ED", drawerHeader: "#FFEDD5", drawerText: "#7C2D12", drawerMuted: "#C2410C", bodyText: "#431407" },
+      rose: { id: "rose", name: "Rosa Pastel", from: "#FBCFE8", to: "#F9A8D4", gradFrom: "#FBCFE8", gradTo: "#F9A8D4", dark: "#F472B6", accent: "#BE185D", accentLight: "#DB2777", title: "#831843", bg: "#FDF2F8", headerText: "#831843", headerSub: "#9D174D", btnBg: "#831843", btnText: "#FFFFFF", accentBtnBg: "#BE185D", accentBtnText: "#FFFFFF", drawerBg: "#FDF2F8", drawerHeader: "#FCE7F3", drawerText: "#831843", drawerMuted: "#BE185D", bodyText: "#500724" },
+      cyberpunk: { id: "cyberpunk", name: "Cyberpunk Neón", fx: "neon", animated: true, from: "#FF007F", to: "#0F0C29", gradFrom: "#FF007F", gradTo: "#0F0C29", dark: "#120428", accent: "#00F5FF", accentLight: "#7CFBFF", title: "#00F5FF", bg: "#F4F1FF", headerText: "#FFFFFF", headerSub: "#FF8AC5", btnBg: "#120428", btnText: "#00F5FF", accentBtnBg: "#00F5FF", accentBtnText: "#120428", drawerBg: "#0F0C29", drawerHeader: "#24243E", drawerText: "#E0F7FA", drawerMuted: "#FF8AC5", bodyText: "#1A102B" },
+      aurora: { id: "aurora", name: "Aurora Boreal", fx: "aurora", animated: true, from: "#0F2027", to: "#2C5364", gradFrom: "#0F2027", gradTo: "#2C5364", dark: "#09181D", accent: "#34D399", accentLight: "#6EE7B7", title: "#A7F3D0", bg: "#F0FDF9", headerText: "#FFFFFF", headerSub: "#A7F3D0", btnBg: "#064E3B", btnText: "#6EE7B7", accentBtnBg: "#34D399", accentBtnText: "#064E3B", drawerBg: "#09181D", drawerHeader: "#203A43", drawerText: "#ECFDF5", drawerMuted: "#6EE7B7", bodyText: "#0F2620" },
+      lava: { id: "lava", name: "Lava Volcánica", fx: "embers", animated: true, from: "#FF4500", to: "#3A0000", gradFrom: "#FF4500", gradTo: "#3A0000", dark: "#1F0000", accent: "#FFD600", accentLight: "#FFF176", title: "#FFE082", bg: "#FFF6F0", headerText: "#FFFFFF", headerSub: "#FFCC80", btnBg: "#2B0000", btnText: "#FFD600", accentBtnBg: "#FF6D00", accentBtnText: "#FFFFFF", drawerBg: "#1F0000", drawerHeader: "#5C0A00", drawerText: "#FFF3E0", drawerMuted: "#FFAB91", bodyText: "#2A0A00" },
+      matrix: { id: "matrix", name: "Matrix Hacker", fx: "matrix", animated: true, from: "#003B00", to: "#000000", gradFrom: "#003B00", gradTo: "#000000", dark: "#001A00", accent: "#00FF41", accentLight: "#80FF9D", title: "#00FF41", bg: "#F2FFF4", headerText: "#D1FFE0", headerSub: "#00FF41", btnBg: "#001A00", btnText: "#00FF41", accentBtnBg: "#00FF41", accentBtnText: "#001A00", drawerBg: "#001200", drawerHeader: "#002B00", drawerText: "#D1FFE0", drawerMuted: "#4ADE80", bodyText: "#05210A" },
+      galaxy: { id: "galaxy", name: "Galaxia Estelar", fx: "stars", animated: true, from: "#141E30", to: "#243B55", gradFrom: "#141E30", gradTo: "#243B55", dark: "#0B1120", accent: "#C084FC", accentLight: "#E9D5FF", title: "#F3E8FF", bg: "#F5F3FF", headerText: "#FFFFFF", headerSub: "#DDD6FE", btnBg: "#0B1120", btnText: "#E9D5FF", accentBtnBg: "#C084FC", accentBtnText: "#0B1120", drawerBg: "#0B1120", drawerHeader: "#1E293B", drawerText: "#F3E8FF", drawerMuted: "#C4B5FD", bodyText: "#161B2E" },
+      gold_luxury: { id: "gold_luxury", name: "Oro Imperial", fx: "gold", animated: true, from: "#B8860B", to: "#1C1917", gradFrom: "#B8860B", gradTo: "#1C1917", dark: "#0C0A09", accent: "#FACC15", accentLight: "#FEF08A", title: "#FEF08A", bg: "#FFFDF5", headerText: "#FFFFFF", headerSub: "#FDE68A", btnBg: "#1C1917", btnText: "#FACC15", accentBtnBg: "#FACC15", accentBtnText: "#1C1917", drawerBg: "#0C0A09", drawerHeader: "#292524", drawerText: "#FEF9C3", drawerMuted: "#FCD34D", bodyText: "#231F16" },
+      synthwave: { id: "synthwave", name: "Synthwave 80s", fx: "neon", animated: true, from: "#7928CA", to: "#FF0080", gradFrom: "#7928CA", gradTo: "#FF0080", dark: "#2E0249", accent: "#00DFD8", accentLight: "#7FFFD4", title: "#FFFFFF", bg: "#FDF4FF", headerText: "#FFFFFF", headerSub: "#FBCFE8", btnBg: "#2E0249", btnText: "#00DFD8", accentBtnBg: "#00DFD8", accentBtnText: "#2E0249", drawerBg: "#2E0249", drawerHeader: "#570A57", drawerText: "#FAE8FF", drawerMuted: "#F0ABFC", bodyText: "#2B0B3F" },
+      arctic_ice: { id: "arctic_ice", name: "Hielo Ártico", fx: "snow", animated: true, from: "#0284C7", to: "#0C4A6E", gradFrom: "#0284C7", gradTo: "#0C4A6E", dark: "#082F49", accent: "#7DD3FC", accentLight: "#BAE6FD", title: "#F0F9FF", bg: "#F0F9FF", headerText: "#FFFFFF", headerSub: "#BAE6FD", btnBg: "#082F49", btnText: "#BAE6FD", accentBtnBg: "#38BDF8", accentBtnText: "#082F49", drawerBg: "#082F49", drawerHeader: "#0369A1", drawerText: "#E0F2FE", drawerMuted: "#7DD3FC", bodyText: "#0A2538" },
+      tropical_pulse: { id: "tropical_pulse", name: "Pulso Tropical", fx: "waves", animated: true, from: "#00B09B", to: "#96C93D", gradFrom: "#00B09B", gradTo: "#96C93D", dark: "#00695C", accent: "#FFF176", accentLight: "#FFFF8D", title: "#FFFFFF", bg: "#F4FBF4", headerText: "#FFFFFF", headerSub: "#E6FFFA", btnBg: "#004D40", btnText: "#FFF176", accentBtnBg: "#FFF176", accentBtnText: "#004D40", drawerBg: "#004D40", drawerHeader: "#00796B", drawerText: "#E8F5E9", drawerMuted: "#B2DFDB", bodyText: "#0D2B22" },
+      blood_moon: { id: "blood_moon", name: "Luna Roja", fx: "embers", animated: true, from: "#4A0000", to: "#0D0000", gradFrom: "#4A0000", gradTo: "#0D0000", dark: "#000000", accent: "#EF4444", accentLight: "#FCA5A5", title: "#FECACA", bg: "#FFF5F5", headerText: "#FFFFFF", headerSub: "#FCA5A5", btnBg: "#1F0000", btnText: "#FCA5A5", accentBtnBg: "#EF4444", accentBtnText: "#FFFFFF", drawerBg: "#120000", drawerHeader: "#3B0000", drawerText: "#FEE2E2", drawerMuted: "#F87171", bodyText: "#240505" },
+      vallarta_sunset: { id: "vallarta_sunset", name: "Atardecer Vallarta", fx: "waves", animated: true, from: "#FF512F", to: "#DD2476", gradFrom: "#FF512F", gradTo: "#DD2476", dark: "#7F103F", accent: "#FDE047", accentLight: "#FEF08A", title: "#FFFFFF", bg: "#FFF7F5", headerText: "#FFFFFF", headerSub: "#FDE68A", btnBg: "#7F103F", btnText: "#FEF08A", accentBtnBg: "#FDE047", accentBtnText: "#7F103F", drawerBg: "#5B0A2C", drawerHeader: "#9D174D", drawerText: "#FFF1F2", drawerMuted: "#FBCFE8", bodyText: "#330D1C" },
+      toxic_lime: { id: "toxic_lime", name: "Lima Eléctrica", fx: "neon", animated: true, from: "#365314", to: "#1A2E05", gradFrom: "#365314", gradTo: "#1A2E05", dark: "#0D1A00", accent: "#A3E635", accentLight: "#D9F99D", title: "#ECFCCB", bg: "#F7FEE7", headerText: "#FFFFFF", headerSub: "#D9F99D", btnBg: "#1A2E05", btnText: "#D9F99D", accentBtnBg: "#A3E635", accentBtnText: "#1A2E05", drawerBg: "#0D1A00", drawerHeader: "#365314", drawerText: "#ECFCCB", drawerMuted: "#BEF264", bodyText: "#172606" },
+      copper_grill: { id: "copper_grill", name: "Parrilla Cobre", fx: "embers", animated: true, from: "#78350F", to: "#271409", gradFrom: "#78350F", gradTo: "#271409", dark: "#170B04", accent: "#F59E0B", accentLight: "#FCD34D", title: "#FDE68A", bg: "#FFFBEB", headerText: "#FFFFFF", headerSub: "#FDE68A", btnBg: "#271409", btnText: "#FCD34D", accentBtnBg: "#F59E0B", accentBtnText: "#271409", drawerBg: "#170B04", drawerHeader: "#451A03", drawerText: "#FEF3C7", drawerMuted: "#FDBA74", bodyText: "#29150A" },
+      electric_blue: { id: "electric_blue", name: "Azul Eléctrico", fx: "stars", animated: true, from: "#1D4ED8", to: "#0F172A", gradFrom: "#1D4ED8", gradTo: "#0F172A", dark: "#020617", accent: "#38BDF8", accentLight: "#7DD3FC", title: "#E0F2FE", bg: "#F0F9FF", headerText: "#FFFFFF", headerSub: "#BAE6FD", btnBg: "#0F172A", btnText: "#38BDF8", accentBtnBg: "#38BDF8", accentBtnText: "#0F172A", drawerBg: "#020617", drawerHeader: "#1E3A8A", drawerText: "#E0F2FE", drawerMuted: "#7DD3FC", bodyText: "#0B1933" },
+      dragon_fruit: { id: "dragon_fruit", name: "Pitahaya Vibrante", fx: "bubbles", animated: true, from: "#DB2777", to: "#4C1D95", gradFrom: "#DB2777", gradTo: "#4C1D95", dark: "#2E1065", accent: "#FDE047", accentLight: "#FEF08A", title: "#FFFFFF", bg: "#FDF2F8", headerText: "#FFFFFF", headerSub: "#FBCFE8", btnBg: "#2E1065", btnText: "#FEF08A", accentBtnBg: "#FDE047", accentBtnText: "#2E1065", drawerBg: "#2E1065", drawerHeader: "#831843", drawerText: "#FCE7F3", drawerMuted: "#F9A8D4", bodyText: "#310E36" },
+      mango_habanero: { id: "mango_habanero", name: "Mango Habanero", fx: "embers", animated: true, from: "#F59E0B", to: "#DC2626", gradFrom: "#F59E0B", gradTo: "#DC2626", dark: "#7F1D1D", accent: "#FEF08A", accentLight: "#FFFFFF", title: "#FFFFFF", bg: "#FFFBEB", headerText: "#FFFFFF", headerSub: "#FEF08A", btnBg: "#7F1D1D", btnText: "#FEF08A", accentBtnBg: "#FEF08A", accentBtnText: "#7F1D1D", drawerBg: "#7F1D1D", drawerHeader: "#B45309", drawerText: "#FEF3C7", drawerMuted: "#FDE68A", bodyText: "#3B1508" },
+      obsidian_gold: { id: "obsidian_gold", name: "Obsidiana VIP", fx: "gold", animated: true, from: "#18181B", to: "#09090B", gradFrom: "#18181B", gradTo: "#09090B", dark: "#000000", accent: "#EAB308", accentLight: "#FDE047", title: "#FDE047", bg: "#FAFAFA", headerText: "#FFFFFF", headerSub: "#FEF08A", btnBg: "#000000", btnText: "#FDE047", accentBtnBg: "#EAB308", accentBtnText: "#000000", drawerBg: "#09090B", drawerHeader: "#18181B", drawerText: "#F4F4F5", drawerMuted: "#A1A1AA", bodyText: "#18181B" },
+      mint_wave: { id: "mint_wave", name: "Menta Cristal", fx: "waves", animated: true, from: "#0D9488", to: "#065F46", gradFrom: "#0D9488", gradTo: "#065F46", dark: "#022C22", accent: "#99F6E4", accentLight: "#CCFBF1", title: "#F0FDFA", bg: "#F0FDFA", headerText: "#FFFFFF", headerSub: "#99F6E4", btnBg: "#022C22", btnText: "#99F6E4", accentBtnBg: "#5EEAD4", accentBtnText: "#022C22", drawerBg: "#022C22", drawerHeader: "#0F766E", drawerText: "#CCFBF1", drawerMuted: "#5EEAD4", bodyText: "#0B2923" },
+      coffee_mocha: { id: "coffee_mocha", name: "Moca Animado", fx: "bubbles", animated: true, from: "#5C4033", to: "#261710", gradFrom: "#5C4033", gradTo: "#261710", dark: "#170D09", accent: "#D4A373", accentLight: "#FAEDCD", title: "#FAEDCD", bg: "#FDF8F3", headerText: "#FFFFFF", headerSub: "#E6CCB2", btnBg: "#261710", btnText: "#FAEDCD", accentBtnBg: "#D4A373", accentBtnText: "#261710", drawerBg: "#170D09", drawerHeader: "#3E2723", drawerText: "#EDE0D4", drawerMuted: "#DDB892", bodyText: "#2B1B17" },
+      rainbow_party: { id: "rainbow_party", name: "Fiesta Arcoíris", fx: "aurora", animated: true, from: "#FF0080", to: "#7928CA", gradFrom: "#FF0080", gradTo: "#7928CA", dark: "#1E1B4B", accent: "#FDE047", accentLight: "#FFFFFF", title: "#FFFFFF", bg: "#FFFDFD", headerText: "#FFFFFF", headerSub: "#FEF08A", btnBg: "#1E1B4B", btnText: "#FDE047", accentBtnBg: "#FDE047", accentBtnText: "#1E1B4B", drawerBg: "#1E1B4B", drawerHeader: "#BE185D", drawerText: "#FFFFFF", drawerMuted: "#FDE68A", bodyText: "#1F1633" },
+    };
+    function _isColorLight(hex) {
+      const c = String(hex || "").replace("#", "");
+      if (c.length !== 6) return false;
+      const r = parseInt(c.substr(0,2), 16), g = parseInt(c.substr(2,2), 16), b = parseInt(c.substr(4,2), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+    }
+
+    const SHARED_THEME_STORAGE_KEY = "angies_shared_theme";
+    function normalizeThemeKey(raw) {
+      const k = String(raw || "classic").trim().toLowerCase();
+      return (typeof APP_THEMES !== "undefined" && APP_THEMES[k]) ? k : "classic";
+    }
+    function saveSharedTheme(themeId) {
+      const key = normalizeThemeKey(themeId);
+      try { localStorage.setItem(SHARED_THEME_STORAGE_KEY, key); } catch (_) {}
+      return key;
+    }
+    function loadSharedTheme() {
+      try { return normalizeThemeKey(localStorage.getItem(SHARED_THEME_STORAGE_KEY) || "classic"); } catch (_) { return "classic"; }
+    }
+
+    let _themeFxRafIds = [];
+    function clearThemeFxLayers() {
+      _themeFxRafIds.forEach(id => cancelAnimationFrame(id));
+      _themeFxRafIds = [];
+      document.querySelectorAll(".theme-fx-layer").forEach(el => el.remove());
+    }
+    function mountThemeFxCanvas(targetEl, fxType, accentColor) {
+      if (!targetEl || !fxType) return;
+      const layer = document.createElement("div");
+      layer.className = "theme-fx-layer";
+      const canvas = document.createElement("canvas");
+      layer.appendChild(canvas);
+      const shimmer = document.createElement("div");
+      shimmer.className = "fx-shimmer-overlay";
+      layer.appendChild(shimmer);
+      targetEl.insertBefore(layer, targetEl.firstChild);
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const resize = () => {
+        canvas.width = Math.max(1, targetEl.offsetWidth || window.innerWidth);
+        canvas.height = Math.max(1, targetEl.offsetHeight || 90);
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const count = fxType === "stars" ? 36 : fxType === "matrix" ? 26 : 22;
+      const particles = Array.from({ length: count }, (_, i) => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 3.2 + 1.2,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: fxType === "embers" || fxType === "bubbles" ? -(Math.random() * 1.4 + 0.5) : (Math.random() * 1.2 + 0.4),
+        a: Math.random() * 0.7 + 0.25,
+        ch: i % 2 === 0 ? "1" : "0",
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      let tick = 0;
+      const draw = () => {
+        tick += 0.03;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (fxType === "aurora" || fxType === "waves") {
+          ctx.beginPath();
+          ctx.moveTo(0, canvas.height);
+          for (let x = 0; x <= canvas.width; x += 20) {
+            const y = canvas.height * 0.55 + Math.sin(x * 0.015 + tick * 2.2) * 14 + Math.cos(x * 0.008 - tick) * 8;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(canvas.width, canvas.height);
+          ctx.closePath();
+          ctx.fillStyle = accentColor + "44";
+          ctx.fill();
+        } else if (fxType === "matrix") {
+          ctx.font = "bold 12px monospace";
+          ctx.fillStyle = "#00FF41";
+          particles.forEach(p => {
+            p.y += p.vy * 2.4;
+            if (p.y > canvas.height + 12) { p.y = -8; p.x = Math.random() * canvas.width; }
+            ctx.globalAlpha = p.a;
+            ctx.fillText(p.ch, p.x, p.y);
+          });
+          ctx.globalAlpha = 1;
+        } else {
+          particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            if (fxType === "embers" || fxType === "bubbles") {
+              if (p.y < -8) { p.y = canvas.height + 8; p.x = Math.random() * canvas.width; }
+            } else if (fxType === "snow") {
+              if (p.y > canvas.height + 8) { p.y = -8; p.x = Math.random() * canvas.width; }
+            } else if (fxType === "stars") {
+              p.a = 0.25 + 0.65 * Math.abs(Math.sin(tick * 2 + p.phase));
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = accentColor;
+            ctx.globalAlpha = p.a;
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+        }
+        _themeFxRafIds.push(requestAnimationFrame(draw));
+      };
+      draw();
+    }
+
+    function applySyncedTheme(themeId) {
+      const key = saveSharedTheme(themeId);
+      const t = APP_THEMES[key] || APP_THEMES.classic;
+      const lightHeader = _isColorLight(t.gradFrom), lightDark = _isColorLight(t.dark), lightAccent = _isColorLight(t.accent), lightBg = _isColorLight(t.bg);
+      const headerText = lightHeader ? "#1F2937" : "#FAF6F0", headerSub = lightHeader ? t.title : t.accentLight;
+      const btnBg = lightDark ? t.accent : t.dark, btnText = _isColorLight(btnBg) ? "#1F2937" : (t.accentLight || "#FFFFFF");
+      const accentBtnText = lightAccent ? "#1F2937" : "#FFFFFF";
+      const root = document.documentElement.style;
+      root.setProperty("--theme-grad-from", t.gradFrom); root.setProperty("--theme-grad-to", t.gradTo); root.setProperty("--theme-dark", t.dark); root.setProperty("--theme-accent", t.accent);
+      root.setProperty("--theme-accent-light", t.accentLight); root.setProperty("--theme-title", t.title); root.setProperty("--theme-bg", t.bg); root.setProperty("--theme-body-text", lightBg ? "#2B1B17" : "#F9FAFB");
+      root.setProperty("--theme-header-text", headerText); root.setProperty("--theme-header-sub", headerSub); root.setProperty("--theme-btn-bg", btnBg); root.setProperty("--theme-btn-text", btnText);
+      root.setProperty("--theme-accent-btn-bg", t.accent); root.setProperty("--theme-accent-btn-text", accentBtnText); root.setProperty("--theme-badge-bg", btnBg); root.setProperty("--theme-badge-text", btnText);
+      root.setProperty("--theme-nav-bg", t.gradTo); root.setProperty("--theme-nav-text", headerText); root.setProperty("--theme-nav-active-bg", lightHeader ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.18)");
+      root.setProperty("--theme-nav-active-text", lightHeader ? t.title : t.accentLight); root.setProperty("--theme-toast-bg", t.gradTo); root.setProperty("--theme-toast-text", headerText); root.setProperty("--theme-toast-border", t.accent);
+      document.body.style.backgroundColor = t.bg;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", t.gradFrom);
+      const ov = document.getElementById("angies-theme-override");
+      if (ov) {
+        ov.textContent = `
+          body, #view-tables, #view-menu, #view-cart, #view-account, #view-tracking, #view-history { background-color: ${t.bg} !important; }
+          header, header.sticky { background: linear-gradient(to right, ${t.gradFrom}, ${t.gradTo}) !important; border-bottom-color: ${t.accent} !important; color: ${headerText} !important; }
+          footer, footer > div { background: linear-gradient(to right, ${t.gradTo}, ${t.dark}) !important; border-color: ${t.accent} !important; color: ${headerText} !important; }
+          nav.fixed, nav#desktopNav { background-color: ${t.gradTo} !important; border-color: ${t.accent} !important; }
+        `;
+      }
+      try { localStorage.setItem("angies_theme_id", t.id || themeId || "classic"); localStorage.setItem("angies_shared_theme", t.id || themeId || "classic"); } catch (_) {}
+      clearThemeFxLayers();
+      document.body.classList.toggle("theme-animated", Boolean(t.animated));
+      document.body.classList.toggle("theme-neon", t.fx === "neon");
+      if (t.fx) {
+        mountThemeFxCanvas(document.querySelector("header"), t.fx, t.accent);
+        mountThemeFxCanvas(document.querySelector("footer"), t.fx, t.accent);
+      }
+    }
+
+    function isDeviceLockedToTable() { return myTableNumber > 0 && Boolean(myTableSessionId); }
+    function updateLockUI() {
+      const locked = isDeviceLockedToTable();
+      const badge = document.getElementById("headerSelectedTableBadge"), mLabel = document.getElementById("menuTableLabel"), cName = document.getElementById("cartTableName");
+      const mNotice = document.getElementById("menuLockNotice"), deskTabTables = document.getElementById("deskTabTables"), mobTabTables = document.getElementById("mobTabTables");
+      if (locked) {
+        if (badge) { badge.textContent = `Mesa ${myTableNumber} 🔒`; badge.classList.remove("hidden"); }
+        if (mLabel) mLabel.textContent = `Mesa ${myTableNumber}`; if (cName) cName.textContent = `Mesa ${myTableNumber}`;
+        mNotice?.classList.remove("hidden"); deskTabTables?.classList.add("opacity-50"); mobTabTables?.classList.add("opacity-50");
+      } else {
+        badge?.classList.add("hidden"); if (mLabel) mLabel.textContent = "Sin mesa seleccionada"; if (cName) cName.textContent = "Mesa";
+        mNotice?.classList.add("hidden"); deskTabTables?.classList.remove("opacity-50"); mobTabTables?.classList.remove("opacity-50");
+      }
+    }
+    function saveMyTableLocal() { localStorage.setItem("angies_my_table_num", String(myTableNumber || 0)); localStorage.setItem("angies_my_table_session", myTableSessionId || ""); updateLockUI(); }
+
+    function switchTab(tab) {
+      if (tab === "tables" && isDeviceLockedToTable()) { showToast(`🔒 Ya estás en la Mesa ${myTableNumber}. Solo podrás salir cuando pagues la cuenta.`); return; }
+      ["tables", "menu", "cart", "account"].forEach(v => document.getElementById("view-" + v)?.classList.toggle("hidden", v !== tab));
+      document.querySelectorAll(".tab-btn").forEach(btn => { btn.className = btn.dataset.tab === tab ? "tab-btn tab-active flex-1 py-2 px-3 rounded-xl font-extrabold text-xs shadow" : "tab-btn flex-1 py-2 px-3 rounded-xl font-bold text-xs"; });
+      document.querySelectorAll(".mob-tab-btn").forEach(btn => { btn.className = btn.dataset.tab === tab ? "mob-tab-btn tab-active flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-extrabold text-xs relative" : "mob-tab-btn flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-2xl font-bold text-xs relative"; });
+      updateLockUI();
+      if (tab === "menu") renderMenu();
+      if (tab === "cart") updateCartUI();
+      if (tab === "account") renderAccountUI();
+    }
+
+    function getAllTableNumbers() {
+      const nums = new Set();
+      for (let i = 1; i <= totalTablesCount; i++) nums.add(i);
+      Object.keys(tablesMap).forEach(k => { const n = Number(k); if (n > 0) nums.add(n); });
+      return Array.from(nums).sort((a, b) => a - b);
+    }
+
+    function renderTables() {
+      const grid = document.getElementById("tablesGrid"); if (!grid) return;
+      grid.innerHTML = getAllTableNumbers().map(num => {
+        const data = tablesMap[num] || {}, occupied = data.occupied === true;
+        const isMine = occupied && data.deviceId === deviceId && myTableNumber === num && data.sessionId === myTableSessionId;
+        const lockedByOther = occupied && !isMine, total = Number(data.total || 0);
+        return `
+        <button type="button" ${lockedByOther ? 'disabled' : ''} onclick="selectTable(${num})" class="text-left rounded-3xl p-4 border-2 shadow-sm transition flex flex-col justify-between min-h-[140px] ${
+          isMine ? 'bg-[#FFF8E1] border-[#FFC107] ring-2 ring-[#FFC107] active:scale-95' : (lockedByOther ? 'bg-red-50 border-red-300 opacity-75 cursor-not-allowed' : 'bg-white border-[#C8E6C9] hover:border-[#2E7D32] active:scale-95')
+        }">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <div class="text-3xl leading-none">${isMine ? '⭐' : (lockedByOther ? '🔒' : '🪑')}</div>
+            <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${isMine ? 'bg-[#FFC107] text-[#3E2723]' : (lockedByOther ? 'bg-red-600 text-white' : 'bg-[#E8F5E9] text-[#1B5E20]')}">${isMine ? 'Tu mesa' : (lockedByOther ? 'Ocupada' : 'Libre')}</span>
+          </div>
+          <div class="mt-3">
+            <div class="text-lg font-black text-[#3E2723]">Mesa ${num}</div>
+            ${occupied ? `<div class="text-[11px] font-bold text-[#6E5C56] truncate">${escapeHtml(data.customerName || "Clientes en mesa")}</div><div class="text-xs font-black text-[#2E7D32] mt-0.5">Cuenta: ${formatMoney(total)}</div>` : `<div class="text-[11px] font-bold text-[#2E7D32]">Disponible para abrir</div>`}
+          </div>
+          <div class="mt-2 text-[10px] font-extrabold ${lockedByOther ? 'text-red-700' : 'text-[#3E2723]'}">${isMine ? '👉 Entrar a mi mesa' : (lockedByOther ? '🚫 Bloqueada en otro dispositivo' : '👉 Tocar para abrir y bloquear')}</div>
+        </button>`;
+      }).join("");
+    }
+
+    window.selectTable = async function(num) {
+      if (!useFirebase || !db) { showToast("⚠️ Sin conexión a la base de datos"); return; }
+      if (isDeviceLockedToTable() && myTableNumber !== num) { showToast(`🔒 Ya tienes abierta la Mesa ${myTableNumber}.`); return; }
+      const ref = db.collection("mesas").doc(`mesa_${num}`);
+      const newSessId = myTableSessionId && myTableNumber === num ? myTableSessionId : `mesa_${num}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      try {
+        await db.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          const data = snap.exists ? (snap.data() || {}) : {};
+          if (data.occupied === true) {
+            if (data.deviceId === deviceId) { myTableNumber = num; myTableSessionId = data.sessionId || newSessId; return; }
+            throw new Error(`La Mesa ${num} ya fue abierta desde otro dispositivo y está bloqueada.`);
+          }
+          tx.set(ref, { tableNumber: num, occupied: true, deviceId: deviceId, sessionId: newSessId, customerName: `Mesa ${num}`, total: 0, roundsCount: 0, billRequested: false, billConfirmed: false, requestedPaymentMethod: "", openedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
+          myTableNumber = num; myTableSessionId = newSessId;
+        });
+        saveMyTableLocal(); subscribeTableOrders(myTableNumber, myTableSessionId);
+        showToast(`🔒 Mesa ${num} abierta y asignada a este dispositivo`); switchTab("menu"); renderTables();
+      } catch (e) { showToast("🚫 " + (e.message || "Mesa no disponible")); }
+    };
+
+    function subscribeTableOrders(tableNum, sessionId) {
+      if (myTableOrdersUnsub) { try { myTableOrdersUnsub(); } catch(_) {} myTableOrdersUnsub = null; }
+      if (!useFirebase || !db || !tableNum || !sessionId) { tableOrders = []; renderAccountUI(); return; }
+      const checkReadyOrders = (list) => {
+        list.forEach(o => {
+          const st = String(o.estado || o.status || "").toLowerCase();
+          const isReady = o.orderReady === true || o.ready === true || st.includes("listo") || st.includes("entregando") || st.includes("camino");
+          const isDone = st.includes("entregado") || st.includes("cancelado");
+          const readyKey = `${o.id}_${o.roundNumber || 1}`;
+          if (isReady && !isDone && !alertedReadyOrderIds.has(readyKey)) {
+            alertedReadyOrderIds.add(readyKey);
+            const txt = document.getElementById("tableReadyAlertText");
+            if (txt) txt.textContent = `Ronda ${o.roundNumber || 1} de la Mesa ${myTableNumber} ya está lista.`;
+            const banner = document.getElementById("tableReadyAlertBanner");
+            if (banner) { banner.classList.remove("hidden"); banner.style.display = "block"; }
+            playTableReadySound();
+            showToast(`🔔 ¡Ya está tu pedido! (Ronda ${o.roundNumber || 1})`);
+          }
+        });
+      };
+      const processOrdersSnap = (snap) => {
+        const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        tableOrders = docs
+          .filter(o => !o.tableSessionId || String(o.tableSessionId) === String(sessionId))
+          .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+        checkReadyOrders(tableOrders);
+        renderAccountUI();
+      };
+      myTableOrdersUnsub = db.collection("pedidos")
+        .where("tableNumber", "==", Number(tableNum))
+        .onSnapshot(processOrdersSnap, err => { console.warn("Snapshot pedidos fallback:", err); });
+      if (window._tableOrdersPoll) clearInterval(window._tableOrdersPoll);
+      window._tableOrdersPoll = setInterval(() => {
+        if (!useFirebase || !db || !myTableNumber) return;
+        db.collection("pedidos").where("tableNumber", "==", Number(myTableNumber)).get().then(processOrdersSnap).catch(() => {});
+      }, 3000);
+    }
+
+    // === OFERTAS SINCRONIZADAS CON INDEX (DISEÑO IDÉNTICO) ===
+    function getItemOfferRaw(item) {
+      if (!item) return "";
+      for (const c of [item.precioOferta, item.offerPrice, item.oferta, item.offer, item.offerRaw]) {
+        if (c !== null && c !== undefined && String(c).trim() !== "") return String(c).trim();
+      }
+      return "";
+    }
+    function parseOfferBundle(offerRaw, unitPrice) {
+      const raw = String(offerRaw ?? "").trim();
+      if (!raw) return null;
+      const priceNum = Number(unitPrice || 0);
+      const pctMatch = raw.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (pctMatch) {
+        const pct = Math.min(99, Math.max(0.01, parseFloat(pctMatch[1])));
+        if (pct > 0 && priceNum > 0) {
+          const discounted = Math.max(0, Math.round((priceNum * (1 - pct / 100)) * 100) / 100);
+          return { mode: "unit", unitPrice: discounted, pct, label: `-${pct}% (${formatMoney(discounted)})` };
+        }
+      }
+      const numMatch = raw.match(/^\$?\s*(\d+(?:\.\d+)?)$/);
+      if (numMatch) {
+        const val = parseFloat(numMatch[1]);
+        return (val > 0 && val < priceNum) ? { mode: "unit", unitPrice: val, label: formatMoney(val) } : null;
+      }
+      const norm = raw.toLowerCase().replace(/\$/g, "").replace(/\s+/g, "");
+      const bm = norm.match(/^(\d+)(?:x|por)(\d+(?:\.\d+)?)$/);
+      if (bm) {
+        const buyQty = parseInt(bm[1], 10), secondNum = parseFloat(bm[2]);
+        if (!raw.includes("$") && secondNum > 0 && secondNum < buyQty) return { mode: "bundle", bundleQty: buyQty, bundlePrice: priceNum * secondNum, label: `${buyQty}x${secondNum} (${formatMoney(priceNum * secondNum)})` };
+        return { mode: "bundle", bundleQty: buyQty, bundlePrice: secondNum, label: `${buyQty} x $${secondNum}` };
+      }
+      return null;
+    }
+    function calcCartTotals(items) {
+      let regularSubtotal = 0, discountedSubtotal = 0;
+      const lineTotals = items.map(item => {
+        const liveMenu = menuItems.find(m => m.id === item.id);
+        const qty = Math.max(1, Number(item.qty || 1));
+        const unitPrice = Number((liveMenu?.price ?? item.price) || 0);
+        const isPromoLine = item.usePromo !== undefined ? Boolean(item.usePromo) : Boolean(getItemOfferRaw(item));
+        const offerRaw = isPromoLine ? (getItemOfferRaw(liveMenu) || getItemOfferRaw(item)) : "";
+        const offer = isPromoLine ? parseOfferBundle(offerRaw, unitPrice) : null;
+        let regularLine = unitPrice * qty, lineTotal = regularLine;
+        if (offer) {
+          if (offer.mode === "unit") lineTotal = offer.unitPrice * qty;
+          else { regularLine = unitPrice * qty * offer.bundleQty; lineTotal = offer.bundlePrice * qty; }
+        }
+        regularSubtotal += regularLine; discountedSubtotal += lineTotal;
+        return { ...item, qty, unitPrice, offerRaw, regularLine, lineTotal, saved: Math.max(0, regularLine - lineTotal), offer };
+      });
+      return { lineTotals, regularSubtotal, subtotal: discountedSubtotal, savings: Math.max(0, regularSubtotal - discountedSubtotal) };
+    }
+
+    function renderMenu() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase();
+      const hasAnyOffer = menuItems.some(i => Boolean(getItemOfferRaw(i)));
+      const cats = ["Todo", ...(hasAnyOffer ? ["🔥 Ofertas"] : []), ...new Set(menuItems.map(i => i.category).filter(Boolean))];
+      document.getElementById("categoryTabs").innerHTML = cats.map(c => `<button type="button" onclick="selectedCategory='${escapeHtml(c)}';renderMenu();" class="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 border ${selectedCategory===c?(c==='🔥 Ofertas'?'bg-red-600 text-white border-red-700 shadow-sm':'bg-[#3E2723] text-[#FFD54F] border-[#3E2723] shadow-sm'):(c==='🔥 Ofertas'?'bg-red-50 text-red-700 border-red-300':'bg-white text-[#4E342E] border-[#DFD3C3]')}">${escapeHtml(c)}</button>`).join("");
+      const filtered = menuItems.filter(i => (selectedCategory === "Todo" || (selectedCategory === "🔥 Ofertas" ? Boolean(getItemOfferRaw(i)) : i.category === selectedCategory)) && (!q || String(i.name || "").toLowerCase().includes(q) || String(i.desc || "").toLowerCase().includes(q)));
+      document.getElementById("menuGrid").innerHTML = filtered.map(i => {
+        const _poStr = getItemOfferRaw(i), _poNum = Number(_poStr), _parsedOffer = _poStr !== "" ? parseOfferBundle(_poStr, i.price) : null;
+        const _isNumOffer = _poStr !== "" && !isNaN(_poNum) && _poNum > 0 && _poNum < Number(i.price);
+        const _isUnitOffer = Boolean(_parsedOffer && _parsedOffer.mode === "unit") || _isNumOffer;
+        const _isBundleOffer = Boolean(_parsedOffer && _parsedOffer.mode === "bundle");
+        const hasOffer = _isNumOffer || Boolean(_parsedOffer) || (_poStr !== "" && isNaN(_poNum));
+        const _promoPriceDisplay = _isUnitOffer ? `<span class="text-xs text-gray-400 line-through font-bold mr-1">${formatMoney(i.price)}</span><span class="text-red-600 font-black text-xl">${formatMoney(_parsedOffer ? _parsedOffer.unitPrice : _poNum)}</span>` : `<span class="text-red-600 font-black text-xl">${escapeHtml(_parsedOffer ? _parsedOffer.label : _poStr)}</span>`;
+        const _promoTagLabel = (_parsedOffer && _parsedOffer.pct) ? `Oferta (-${_parsedOffer.pct}%)` : (_isUnitOffer ? "Oferta" : "Promo");
+        return `<article class="${hasOffer ? 'offer-card-red' : ''} bg-white rounded-3xl overflow-hidden shadow-md border-2 ${hasOffer ? 'border-red-600' : 'border-[#EFE7DC] hover:border-[#FFC107]'} transition flex flex-col justify-between relative">
+          <div>
+            ${i.imagen ? `<div class="relative w-full h-48 sm:h-56 bg-[#FAF6F0] overflow-hidden flex items-center justify-center p-1"><img src="${escapeHtml(i.imagen)}" loading="lazy" class="w-full h-full object-contain object-center" />${hasOffer ? `<span class="offer-badge-red absolute top-2.5 left-2.5 bg-red-600 text-white text-xs font-black px-3.5 py-1.5 rounded-full shadow-xl border-2 border-white uppercase">🔥 ¡OFERTA${(_parsedOffer && _parsedOffer.pct) ? ' -' + _parsedOffer.pct + '%' : ''}!</span>` : ""}</div>` : ""}
+            <div class="p-3.5 pb-2 flex-1">
+              <h3 class="font-black ${hasOffer ? 'text-red-700' : 'text-[#3E2723]'} text-base leading-snug">${escapeHtml(i.name)}</h3>
+              <p class="text-xs sm:text-sm text-[#5D4037] mt-1 leading-relaxed whitespace-pre-line break-words">${escapeHtml(i.desc || "")}</p>
+              <input type="text" id="menuNote_${escapeHtml(i.id)}" placeholder="📝 Nota (ej. sin cebolla, salsa aparte...)" class="mt-2.5 w-full px-3 py-1.5 rounded-xl border border-[#D8CBBF] bg-[#FAF6F0] text-xs text-[#3E2723]" />
+            </div>
+          </div>
+          <div class="px-3.5 pb-3.5 pt-2.5 mt-2 border-t border-dashed ${hasOffer ? 'border-red-200 bg-red-50/70 space-y-2' : 'border-[#E8DFD5] flex items-center justify-between gap-2'}">
+            ${hasOffer ? (_isBundleOffer ? `
+              <div class="flex items-center justify-between leading-none">
+                <div class="flex flex-col"><span class="text-[10px] font-extrabold text-red-700 uppercase">${_promoTagLabel}</span><div class="flex items-baseline">${_promoPriceDisplay}</div></div>
+                <div class="flex flex-col text-right"><span class="text-[10px] font-bold text-[#5D4037] uppercase">1 pieza normal</span><span class="text-[#2E7D32] font-black text-lg">${formatMoney(i.price)}</span></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="addQuickItem('${escapeHtml(i.id)}', true)" class="bg-gradient-to-r from-red-600 to-red-700 text-white font-black text-xs py-2.5 px-2 rounded-2xl shadow-md">🔥 Agregar oferta</button>
+                <button type="button" onclick="addQuickItem('${escapeHtml(i.id)}', false)" class="bg-gradient-to-r from-[#FFC107] to-[#FFB300] text-[#3E2723] font-black text-xs py-2.5 px-2 rounded-2xl shadow-md">+ 1 pieza normal</button>
+              </div>
+            ` : `
+              <div class="flex items-center justify-between leading-none">
+                <div class="flex flex-col"><span class="text-[10px] font-extrabold text-red-700 uppercase">${_promoTagLabel}</span><div class="flex items-baseline">${_promoPriceDisplay}</div></div>
+                <button type="button" onclick="addQuickItem('${escapeHtml(i.id)}', true)" class="bg-gradient-to-r from-red-600 to-red-700 text-white font-black text-xs sm:text-sm py-2.5 px-4 rounded-2xl shadow-md">🔥 Agregar oferta</button>
+              </div>
+            `) : `
+              <span class="text-[#2E7D32] font-black text-2xl">${formatMoney(i.price)}</span>
+              <button type="button" onclick="addQuickItem('${escapeHtml(i.id)}', false)" class="bg-gradient-to-r from-[#FFC107] to-[#FFB300] text-[#3E2723] font-black text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-md">+ Agregar</button>
+            `}
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    window.addQuickItem = function(id, usePromo = false) {
+      if (!isDeviceLockedToTable()) { showToast("⚠️ Primero selecciona una mesa"); switchTab("tables"); return; }
+      const item = menuItems.find(m => m.id === id); if (!item) return;
+      const noteEl = document.getElementById("menuNote_" + id), noteVal = noteEl ? String(noteEl.value || "").trim() : "";
+      const rawItemOffer = getItemOfferRaw(item), appliedAsPromo = Boolean(usePromo && rawItemOffer), offerRaw = appliedAsPromo ? rawItemOffer : "";
+      const existing = cart.find(c => c.id === item.id && Boolean(c.usePromo) === appliedAsPromo && String(c.offerRaw || "") === offerRaw && String(c.notes || "").trim() === noteVal);
+      if (existing) existing.qty += 1; else cart.push({ id: item.id, name: item.name, price: Number(item.price || 0), usePromo: appliedAsPromo, offerRaw, notes: noteVal, qty: 1 });
+      if (noteEl) noteEl.value = ""; localStorage.setItem("angies_mesa_cart", JSON.stringify(cart)); updateCartUI();
+      showToast(appliedAsPromo ? `🔥 Oferta de ${item.name} agregada a Mesa ${myTableNumber}` : `✅ ${item.name} agregado a Mesa ${myTableNumber}`);
+    };
+
+    function updateCartUI() {
+      const calc = calcCartTotals(cart), count = cart.reduce((a, i) => a + i.qty, 0);
+      const finalTotal = calc.subtotal;
+      document.getElementById("cartBadgeDesktop").textContent = count; document.getElementById("cartBadgeMobile").textContent = count;
+      document.getElementById("summarySubtotal").textContent = formatMoney(calc.subtotal);
+      const savRow = document.getElementById("summarySavingsRow");
+      if (savRow) { if (calc.savings > 0) { savRow.classList.remove("hidden"); savRow.classList.add("flex"); document.getElementById("summarySavings").textContent = `-${formatMoney(calc.savings)}`; } else { savRow.classList.add("hidden"); savRow.classList.remove("flex"); } }
+      document.getElementById("summaryTotal").textContent = formatMoney(finalTotal);
+      document.getElementById("cartEmptyState").classList.toggle("hidden", count > 0); document.getElementById("cartContent").classList.toggle("hidden", count === 0);
+      document.getElementById("cartItemsList").innerHTML = calc.lineTotals.map((i, idx) => `
+        <div class="py-2.5 flex justify-between items-center text-sm gap-2">
+          <div>
+            ${i.offer ? `<strong class="text-red-700">${i.qty} oferta</strong> ${escapeHtml(i.name)} <span class="offer-red-box ml-1">🔥 ${escapeHtml(i.offer.label)}</span>` : `<strong>${i.qty}x</strong> ${escapeHtml(i.name)}`}
+            ${i.notes ? `<div class="text-[11px] font-semibold text-[#6D4C41] mt-0.5">📝 ${escapeHtml(i.notes)}</div>` : ""}
+          </div>
+          <div class="flex items-center gap-2 font-bold shrink-0">
+            <div class="${i.offer ? 'text-red-700 font-black' : ''}">${formatMoney(i.lineTotal)}</div>
+            <button type="button" onclick="cart.splice(${idx},1);localStorage.setItem('angies_mesa_cart',JSON.stringify(cart));updateCartUI();" class="text-red-600 font-black px-1">✕</button>
+          </div>
+        </div>`).join("");
+    }
+
+    window.placeTableOrder = async function() {
+      if (!isDeviceLockedToTable()) { showToast("⚠️ Selecciona una mesa primero"); switchTab("tables"); return; }
+      if (!cart.length || !useFirebase || !db) return;
+      const currentTableDoc = tablesMap[myTableNumber] || {};
+      if (currentTableDoc.occupied === true && currentTableDoc.deviceId && currentTableDoc.deviceId !== deviceId) { showToast(`🔒 La Mesa ${myTableNumber} pertenece a otro dispositivo`); return; }
+      const btn = document.getElementById("btnPlaceTableOrder"); if (btn) btn.disabled = true;
+      try {
+        const custName = (document.getElementById("custName").value || currentTableDoc.customerName || `Mesa ${myTableNumber}`).trim();
+        const custNotes = (document.getElementById("custNotes").value || "").trim(), calc = calcCartTotals(cart);
+        let nextNum = 1;
+        try {
+          const counterRef = db.collection("config").doc("folios");
+          nextNum = await db.runTransaction(async (tx) => { const docSnap = await tx.get(counterRef); const next = (docSnap.exists ? (Number(docSnap.data().lastFolio) || 0) : 0) + 1; tx.set(counterRef, { lastFolio: next, updatedAt: Date.now() }, { merge: true }); return next; });
+        } catch (_) { nextNum = Math.floor(Date.now() / 1000); }
+        const roundNum = tableOrders.length + 1;
+        await db.collection("pedidos").add({
+          folio: `Mesa ${myTableNumber} • #${nextNum}`, folioNum: nextNum, estado: "En preparación", status: "En preparación",
+          orderType: "table", dineIn: true, tableNumber: myTableNumber, tableSessionId: myTableSessionId, deviceId: deviceId,
+          roundNumber: roundNum, orderReady: false, paid: false, timestamp: Date.now(), createdAt: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+          items: calc.lineTotals.map(i => ({ id: i.id, name: i.name, price: i.unitPrice, lineTotal: i.lineTotal, saved: i.saved, usePromo: Boolean(i.offerRaw), offerRaw: i.offerRaw || "", notes: (i.notes || "").trim(), qty: i.qty })),
+          subtotal: calc.subtotal, savings: calc.savings, total: calc.subtotal, paymentMethod: "Pendiente al solicitar cuenta", metodoPago: "Pendiente al solicitar cuenta",
+          customer: { name: custName, table: myTableNumber, notes: custNotes, address: `Consumo en local - Mesa ${myTableNumber}` }
+        });
+        await db.collection("mesas").doc(`mesa_${myTableNumber}`).set({ tableNumber: myTableNumber, occupied: true, deviceId: deviceId, sessionId: myTableSessionId, customerName: custName, total: Number(currentTableDoc.total || 0) + Number(calc.subtotal || 0), roundsCount: roundNum, billRequested: false, billConfirmed: false, updatedAt: Date.now(), openedAt: currentTableDoc.openedAt || Date.now() }, { merge: true });
+        cart = []; localStorage.setItem("angies_mesa_cart", "[]"); document.getElementById("custNotes").value = "";
+        updateCartUI(); subscribeTableOrders(myTableNumber, myTableSessionId); showToast(`✅ Pedido enviado a cocina (Mesa ${myTableNumber}, Ronda ${roundNum})`); switchTab("account"); openWaitGamesModal();
+      } catch (e) { showToast("⚠️ Error al enviar pedido: " + (e.message || e)); }
+      finally { if (btn) btn.disabled = false; }
+    };
+
+    function getMesaTotalAcumulado() {
+      const tData = tablesMap[myTableNumber] || {}, activeList = tableOrders.filter(o => !isOrderCanceled(o));
+      const sumOrders = activeList.reduce((acc, o) => acc + Number(o.total || 0), 0);
+      return sumOrders > 0 ? sumOrders : Number(tData.total || 0);
+    }
+
+    window.openRequestBillModal = function() {
+      if (!isDeviceLockedToTable()) { showToast("⚠️ Primero selecciona una mesa"); return; }
+      const activeList = tableOrders.filter(o => !isOrderCanceled(o));
+      const pending = activeList.filter(o => (o.estado || o.status) !== "Entregado");
+      const delivered = activeList.filter(o => (o.estado || o.status) === "Entregado");
+      if (!(activeList.length > 0 && pending.length === 0 && delivered.length > 0)) {
+        showToast("🔒 El botón de pedir cuenta se desbloquea cuando todas tus rondas sean entregadas.");
+        return;
+      }
+      const total = getMesaTotalAcumulado(), tData = tablesMap[myTableNumber] || {}, pm = bizConfig.paymentMethods || {};
+      document.getElementById("btnChooseCash")?.classList.toggle("hidden", pm.cash === false);
+      document.getElementById("btnChooseTransfer")?.classList.toggle("hidden", pm.transfer === false);
+      document.getElementById("btnChooseCard")?.classList.toggle("hidden", pm.card !== true);
+      document.getElementById("billModalSubtitle").textContent = `Mesa ${myTableNumber} • Total: ${formatMoney(total)}`;
+      const alreadyRequested = Boolean(tData.billRequested && !tData.billConfirmed);
+      document.getElementById("billSelectStep")?.classList.toggle("hidden", alreadyRequested); document.getElementById("billPendingConfirmStep")?.classList.toggle("hidden", !alreadyRequested);
+      if (alreadyRequested) {
+        const method = tData.requestedPaymentMethod || "Transferencia";
+        document.getElementById("billPendingTitle").textContent = `Cuenta solicitada (${method})`;
+        document.getElementById("billPendingDesc").textContent = method === "Transferencia" ? "Solo hasta que el restaurante confirme tu pago se liberará la mesa." : (method === "Tarjeta" ? "Enseguida llevarán la terminal a tu mesa." : "Enseguida pasarán a cobrar tu cuenta en efectivo.");
+        const clabeBox = document.getElementById("billClabeBox");
+        if (method === "Transferencia" && bizConfig.clabe) { clabeBox.textContent = `CLABE: ${bizConfig.clabe}`; clabeBox.classList.remove("hidden"); } else { clabeBox.classList.add("hidden"); }
+      }
+      document.getElementById("requestBillModal")?.classList.remove("hidden");
+    };
+    window.closeRequestBillModal = function() { document.getElementById("requestBillModal")?.classList.add("hidden"); };
+
+    window.chooseBillPaymentMethod = async function(method) {
+      if (!useFirebase || !db || !isDeviceLockedToTable()) return;
+      const total = getMesaTotalAcumulado(), ref = db.collection("mesas").doc(`mesa_${myTableNumber}`);
+      try {
+        const nowTs = Date.now();
+        await ref.set({ occupied: true, deviceId: deviceId, sessionId: myTableSessionId, billRequested: true, billRequestedAt: nowTs, requestedPaymentMethod: method, billTotal: total, billConfirmed: false, updatedAt: nowTs }, { merge: true });
+        await db.collection("alertas_mesas").doc(`mesa_${myTableNumber}`).set({ tableNumber: myTableNumber, sessionId: myTableSessionId, method: method, total: total, active: true, confirmed: false, timestamp: nowTs }, { merge: true });
+        const batch = db.batch();
+        tableOrders.forEach(o => { if (!isOrderCanceled(o)) batch.set(db.collection("pedidos").doc(o.id), { paymentMethod: method, metodoPago: method, billRequested: true }, { merge: true }); });
+        await batch.commit();
+        document.getElementById("billSelectStep")?.classList.add("hidden"); document.getElementById("billPendingConfirmStep")?.classList.remove("hidden");
+        document.getElementById("billPendingTitle").textContent = `Cuenta solicitada (${method})`;
+        document.getElementById("billPendingDesc").textContent = method === "Transferencia" ? "Transferencia registrada. La mesa se liberará solo cuando el restaurante confirme el pago." : (method === "Tarjeta" ? "Solicitud de terminal enviada a caja." : "Solicitud enviada a caja para cobro en efectivo.");
+        const clabeBox = document.getElementById("billClabeBox");
+        if (method === "Transferencia" && bizConfig.clabe) { clabeBox.textContent = `CLABE: ${bizConfig.clabe}`; clabeBox.classList.remove("hidden"); } else { clabeBox.classList.add("hidden"); }
+        renderAccountUI(); showToast(`🧾 Cuenta solicitada por ${method}`);
+      } catch (e) { showToast("⚠️ Error al solicitar cuenta: " + (e.message || e)); }
+    };
+
+    function isOrderCanceled(o) {
+      if (!o) return true;
+      if (o.deleted === true || o.cancelled === true || o.canceled === true) return true;
+      const st = String(o.estado || o.status || "").toLowerCase().trim();
+      return st.includes("cancel") || st.includes("eliminad") || st.includes("rechaz");
+    }
+
+    function renderAccountUI() {
+      const activeList = tableOrders.filter(o => !isOrderCanceled(o));
+      const hasOrders = isDeviceLockedToTable() && activeList.length > 0;
+      document.getElementById("accountEmptyState").classList.toggle("hidden", hasOrders); document.getElementById("accountContent").classList.toggle("hidden", !hasOrders);
+      if (!hasOrders) { document.getElementById("deliveredBadgeDesktop").classList.add("hidden"); document.getElementById("deliveredBadgeMobile").classList.add("hidden"); return; }
+      const tData = tablesMap[myTableNumber] || {};
+      const pending = activeList.filter(o => String(o.estado || o.status || "").toLowerCase().trim() !== "entregado"), delivered = activeList.filter(o => String(o.estado || o.status || "").toLowerCase().trim() === "entregado");
+      const totalAcc = activeList.reduce((acc, o) => acc + Number(o.total || 0), 0);
+      document.getElementById("accTableTitle").textContent = `Mesa ${myTableNumber}`; document.getElementById("accCustomerName").textContent = `Cliente: ${tData.customerName || `Mesa ${myTableNumber}`}`;
+      document.getElementById("accTotalAmount").textContent = formatMoney(totalAcc); document.getElementById("accPendingCount").textContent = pending.length; document.getElementById("accDeliveredCount").textContent = delivered.length;
+      ["deliveredBadgeDesktop", "deliveredBadgeMobile"].forEach(id => { const el = document.getElementById(id); if (!el) return; el.textContent = String(delivered.length); el.classList.toggle("hidden", delivered.length === 0); });
+      const renderOrderItemHtml = (i) => {
+        const offerRaw = getItemOfferRaw(i);
+        const isOffer = Boolean(offerRaw) || Boolean(i.usePromo);
+        if (isOffer) {
+          const parsed = offerRaw ? parseOfferBundle(offerRaw, i.price) : null;
+          const badgeLabel = parsed ? parsed.label : (offerRaw || "OFERTA");
+          return `<div class="offer-order-item-red flex items-start justify-between gap-2 my-1">
+            <div class="min-w-0">
+              <strong class="text-red-700">${i.qty} oferta</strong> <span class="font-bold text-[#3E2723]">${escapeHtml(i.name)}</span>
+              <span class="offer-red-box ml-1">🔥 ${escapeHtml(badgeLabel)}</span>
+              ${i.notes ? `<div class="text-[11px] font-semibold text-[#6D4C41] mt-0.5">📝 ${escapeHtml(i.notes)}</div>` : ""}
+            </div>
+            ${i.lineTotal !== undefined ? `<span class="text-red-700 font-black shrink-0">${formatMoney(i.lineTotal)}</span>` : ""}
+          </div>`;
+        }
+        return `<div class="flex items-start justify-between gap-2">
+          <div class="min-w-0"><strong>${i.qty}x</strong> ${escapeHtml(i.name)}${i.notes ? ` <span class="text-[#6D4C41]">(${escapeHtml(i.notes)})</span>` : ""}</div>
+          ${i.lineTotal !== undefined ? `<span class="font-bold text-[#3E2723] shrink-0">${formatMoney(i.lineTotal)}</span>` : ""}
+        </div>`;
+      };
+      const renderRounds = (arr, isDeliv) => arr.length ? arr.map(o => `<div class="rounded-xl p-3 border ${isDeliv ? 'bg-[#E8F5E9]/60 border-[#A5D6A7]' : 'bg-[#FFFDF7] border-[#FFE082]'} space-y-1.5"><div class="flex items-center justify-between text-xs"><span class="font-black text-[#3E2723]">Ronda ${o.roundNumber || 1} • ${o.createdAt || ""}</span><span class="font-black ${isDeliv ? 'text-[#2E7D32]' : (o.tableOnWay ? 'text-[#1565C0]' : (o.orderReady ? 'text-emerald-700' : 'text-[#EF6C00]'))}">${isDeliv ? '✅ Entregado' : (o.tableOnWay ? '🚶 En camino a tu mesa' : (o.orderReady ? '🔔 ¡Ya está listo!' : '👨‍🍳 Preparando'))}</span></div><div class="text-xs text-[#4E342E] space-y-0.5">${(o.items || []).map(renderOrderItemHtml).join("")}</div><div class="text-right text-xs font-black text-[#3E2723]">${formatMoney(o.total)}</div></div>`).join("") : `<div class="text-xs text-[#6E5C56] text-center py-3">${isDeliv ? "Aún no se entrega ninguna ronda." : "No hay rondas en preparación."}</div>`;
+      document.getElementById("accPendingList").innerHTML = renderRounds(pending, false); document.getElementById("accDeliveredList").innerHTML = renderRounds(delivered, true);
+
+      const banner = document.getElementById("billStatusBanner"), btnBill = document.getElementById("btnRequestBill");
+      const allDelivered = activeList.length > 0 && pending.length === 0 && delivered.length > 0;
+      if (btnBill) {
+        if (!allDelivered) {
+          btnBill.disabled = true;
+          btnBill.className = "flex-1 bg-gray-300 text-gray-600 font-black text-sm py-3 rounded-2xl shadow cursor-not-allowed opacity-80";
+          btnBill.textContent = pending.length > 0 ? "🔒 Pedir cuenta (ronda pendiente)" : "🔒 Pedir cuenta (sin entrega)";
+        } else {
+          btnBill.disabled = false;
+          btnBill.className = "flex-1 bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-black text-sm py-3 rounded-2xl shadow active:scale-95 transition";
+          btnBill.textContent = (tData.billRequested && !tData.billConfirmed) ? "⏳ Ver estado de cuenta" : "🧾 Solicitar cuenta";
+        }
+      }
+      if (banner) {
+        if (tData.billRequested && !tData.billConfirmed && allDelivered) {
+          const method = tData.requestedPaymentMethod || "Transferencia"; banner.classList.remove("hidden");
+          document.getElementById("billStatusTitle").textContent = `⏳ Cuenta solicitada (${method})`;
+          document.getElementById("billStatusSub").textContent = method === "Transferencia" ? "Esperando que el restaurante confirme tu pago para liberar la mesa." : "Caja notificada para cobro en efectivo.";
+          const clabeEl = document.getElementById("billStatusClabe");
+          if (method === "Transferencia" && bizConfig.clabe) { clabeEl.textContent = `CLABE: ${bizConfig.clabe}`; clabeEl.classList.remove("hidden"); } else { clabeEl.classList.add("hidden"); }
+        } else { banner.classList.add("hidden"); }
+      }
+    }
+
+    function init() {
+      applySyncedTheme(loadSharedTheme());
+      saveMyTableLocal(); renderTables(); if (isDeviceLockedToTable()) switchTab("menu");
+      initGateMap();
+      evaluateStoreProximity();
+      if (typeof firebase !== "undefined") {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore(); useFirebase = true;
+        db.collection("config").doc("negocio").onSnapshot(doc => {
+          if (!doc.exists) return; const d = doc.data() || {};
+          bizConfig = { ...bizConfig, title: d.title || d.titulo || bizConfig.title, address: d.address || d.direccion || bizConfig.address, hours: d.hours || d.horario || bizConfig.hours, clabe: d.clabe || d.cuentaClabe || "", paymentMethods: d.paymentMethods || bizConfig.paymentMethods, logo: d.logo || "" };
+          if (Number(d.totalTables) > 0) totalTablesCount = Number(d.totalTables);
+          const latVal = d.lat ?? d.gpsLat ?? d.storeLat;
+          const lngVal = d.lng ?? d.gpsLng ?? d.storeLng;
+          const radVal = d.gpsRadiusMeters ?? d.radioMetros ?? d.radiusMeters ?? 25;
+          storeGpsConfig = {
+            enabled: d.gpsEnabled !== false,
+            lat: parseCoord(latVal, DEFAULT_STORE_LAT),
+            lng: parseCoord(lngVal, DEFAULT_STORE_LNG),
+            radiusMeters: Math.max(5, parseCoord(radVal, 25))
+          };
+          document.title = `Mesas en Local - ${bizConfig.title}`; document.getElementById("headerTitle").textContent = bizConfig.title; document.getElementById("footerBrandTitle").textContent = bizConfig.title;
+          document.getElementById("headerAddress").textContent = `📍 ${bizConfig.address}`; document.getElementById("headerHours").textContent = `🕠 ${bizConfig.hours}`;
+          if (bizConfig.logo) document.getElementById("headerLogo").innerHTML = `<img src="${escapeHtml(bizConfig.logo)}" class="w-full h-full object-cover" />`;
+          applySyncedTheme(d.themeId || d.theme || d.tema || d.appTheme || loadSharedTheme()); renderTables();
+          initGateMap();
+          evaluateStoreProximity();
+        });
+        db.collection("menu").onSnapshot(snap => { menuItems = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (Number(a.order) || 999999) - (Number(b.order) || 999999)); renderMenu(); });
+        db.collection("mesas").onSnapshot(snap => {
+          tablesMap = {}; snap.docs.forEach(d => { const data = d.data() || {}; if (data.tableNumber) tablesMap[Number(data.tableNumber)] = data; });
+          if (!isDeviceLockedToTable()) { const foundMine = Object.values(tablesMap).find(t => t.occupied === true && t.deviceId === deviceId); if (foundMine) { myTableNumber = Number(foundMine.tableNumber); myTableSessionId = foundMine.sessionId || ""; saveMyTableLocal(); subscribeTableOrders(myTableNumber, myTableSessionId); switchTab("menu"); } }
+          if (myTableNumber > 0) {
+            const t = tablesMap[myTableNumber];
+            if (t && t.occupied === false && (!t.sessionId || (myTableSessionId && t.lastClosedSessionId === myTableSessionId))) {
+              myTableNumber = 0; myTableSessionId = ""; saveMyTableLocal();
+              cart = []; try { localStorage.setItem("angies_mesa_cart", "[]"); } catch(_) {}
+              if (myTableOrdersUnsub) { try { myTableOrdersUnsub(); } catch(_) {} myTableOrdersUnsub = null; }
+              tableOrders = []; renderAccountUI();
+              if (typeof closeRequestBillModal === "function") closeRequestBillModal();
+              if (typeof closeWaitGamesModal === "function") closeWaitGamesModal();
+              if (typeof dismissTableReadyAlert === "function") dismissTableReadyAlert();
+              if (typeof stopChicharraAlarm === "function") stopChicharraAlarm();
+              isNearStoreVerified = false;
+              const gateModal = document.getElementById("gpsGateModal");
+              if (gateModal) gateModal.classList.remove("hidden");
+              document.body.classList.add("overflow-hidden");
+              document.getElementById("btnGateEnterStore")?.classList.add("hidden");
+              const btnEnter = document.getElementById("btnGateEnterStore");
+              if (btnEnter) btnEnter.disabled = true;
+              const gateStatus = document.getElementById("gpsGateStatusText");
+              if (gateStatus) gateStatus.textContent = "✅ Pago confirmado. Enciende tu GPS para validar que estás en el local.";
+              switchTab("tables");
+              showToast("✅ Cuenta confirmada y mesa liberada. Volviendo al inicio...");
+            }
+          }
+          renderTables(); renderAccountUI();
+        });
+      }
+    }
+
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === SHARED_THEME_STORAGE_KEY && ev.newValue) {
+        applySyncedTheme(ev.newValue);
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
